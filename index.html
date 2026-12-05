@@ -155,8 +155,10 @@ const ST=[
    far:'#6f86a8',mid:'#4f8a5a',tree:'#1f4a36',g1:'#8fc866',g2:'#3d7a3c',g3:'#2f6532',ink:'#0c1118',hl:'#fff1c0',w:'#f4f0e4',w2:'#b9b6ac',
    beak:'#e7a23c',pouch:'#f0c860',bike:'#c84a3c',tire:'#22242c',metal:'#aab0bb',paper:'#e9e2cf',o2:'#8a8f9c',o3:'#39424f',red:'#d8452e',
    grn:'#6fce6a',blu:'#3f7fd8',pur:'#7d5ba6',gold:'#f2c12e',pasta:'#e9cf8a',eye:'#0c1118',hud:'#ffffff',sh:'rgba(8,11,18,.75)'}},
- {n:'EARLY 3D',q:1,poly:1,grad:1,clouds:1,trees:3,check:1,d3:1,p:{sky:['#2f6fd0','#8fbff0','#f6dcae'],moon:'#fff6c8',
-   far:'#7ea3c8',far2:'#6388b0',mid:'#55a04c',mid2:'#3d8040',tree:'#3f8f3a',tree2:'#235a2a',g1:'#a6e060',g2:'#48a53e',g3:'#368a34',ink:'#101820',
+ /* Early 3D: saturated primaries, flat-shaded facets with snow caps, a hard checkerboard floor, distance fog, and the whole
+    frame bilinear-filtered when it is scaled up, the soft look of the first 3D consoles */
+ {n:'EARLY 3D',q:1,poly:1,grad:1,clouds:1,trees:3,check:1,d3:1,soft:1,fog:1,p:{sky:['#1238c8','#3f8cff','#bfe8ff'],moon:'#fffbe0',
+   far:'#9a86e0',far2:'#5a48a8',mid:'#46c850',mid2:'#1c8a3a',tree:'#36c044',tree2:'#0f6a2c',g1:'#e4ff7a',g2:'#58dc50',g3:'#189038',ink:'#101820',
    hl:'#fff6c8',w:'#f4f4f4',w2:'#b4bccb',beak:'#ffa726',pouch:'#ffd27a',bike:'#e53935',tire:'#22262c',metal:'#aeb6c2',paper:'#f0ead8',o2:'#8e96a3',
    o3:'#4a5261',red:'#e8262a',grn:'#43c343',blu:'#2f7fe8',pur:'#8e5bd0',gold:'#ffd23f',pasta:'#f3d98a',eye:'#101820',hud:'#ffffff',sh:'rgba(10,25,50,.75)'}},
  {n:'HD',hi:1,vm:0,p:{sky:['#1f4f9a','#5f93d0','#f2c58c','#ffe2b0'],moon:'#fff4d0',far:'#5f7898',mid:'#3f7a4c',tree:'#173f2c',g1:'#9ad06a',g2:'#356f37',
@@ -466,10 +468,11 @@ function build(si){
     y0=y1;}
   {const mx=SCENE.sun[0],my=SCENE.sun[1];
     if(q===1){g.globalAlpha=0.1;disc(mx,my,30,p.moon);disc(mx,my,21,p.moon);g.globalAlpha=1;}
-    disc(mx,my,q>1?10:13,p.moon);}
+    if(s.fog){for(let dy=-14;dy<=14;dy++){const hw=Math.abs(dy)>7?21-Math.abs(dy):14;R(mx-hw,my+dy,hw*2,1,p.moon);}}else disc(mx,my,q>1?10:13,p.moon);}
   const layer=(col,pks,base,mist,col2)=>{
     const c=mk(512,200);g=c.getContext('2d');
-    for(let x=0;x<512;x+=q){const hd=SCENE.hgt(pks,base,x),h=Math.round(hd[0]);R(x,166-h,q,h+34,s.poly&&hd[1]?col2:col);}
+    for(let x=0;x<512;x+=q){const hd=SCENE.hgt(pks,base,x),h=Math.round(hd[0]);R(x,166-h,q,h+34,s.poly&&hd[1]?col2:col);
+      if(s.fog&&pks===SCENE.far&&h>56)R(x,166-h,q,Math.min(9,h-56),hd[1]?'#c4c8f4':'#ffffff');}
     if(s.poly){g.globalCompositeOperation='source-atop';g.globalAlpha=mist*1.3;R(0,0,512,200,p.sky[n-1]);g.globalAlpha=1;g.globalCompositeOperation='source-over';}
     else if(q===1){g.globalAlpha=mist;R(0,152,512,14,p.sky[n-1]);g.globalAlpha=mist/2;R(0,144,512,8,p.sky[n-1]);g.globalAlpha=1;}
     return c;};
@@ -477,6 +480,7 @@ function build(si){
   g=o.far.getContext('2d');
   for(const c of SCENE.clouds){const cx=c.x,cy=c.y;
     if(q>1){R(cx,cy,28,8,p.cloud);R(cx+4,cy-4,16,4,p.cloud);R(cx+8,cy+8,12,4,p.cloud);}
+    else if(s.fog){for(let k=0;k<7;k++){const hw=18-Math.abs(k-4)*4;R(cx-hw,cy-4+k,hw*2,1,k>4?'#b8d0ff':'#ffffff');}for(let k=0;k<4;k++)R(cx+2-k*2,cy-8+k,6+k*4,1,'#ffffff');}
     else if(s.clouds){ell(cx,cy+3,17,4,p.far);ell(cx,cy,16,5,'#ffffff');ell(cx+8,cy-4,9,4,'#ffffff');}
     else{ell(cx,cy,15,4,p.cloud);ell(cx+7,cy-3,8,3,p.cloud);for(let x=-14;x<14;x+=2)R(cx+x,cy+4,1,1,p.cloud);}}
   if(q<4)o.mid=layer(p.mid,SCENE.mid,4,0.2,p.mid2);
@@ -651,6 +655,7 @@ function drawWorld(si,L){
     if(Q===1)for(let i=0;i<9;i++){const x=((i*47.3+hash(i+2)*40-d)%span+span)%span-30;R(x,gy-2,1,2,P.tree);R(x+2,gy-3,1,3,P.tree);R(x+4,gy-1,1,1,P.tree);}
   }
   R(0,gy,LW,Q,P.g1);
+  if(st.fog){const fc=P.sky[P.sky.length-1];for(let i=0;i<9;i++){g.globalAlpha=0.07*(i+1);R(0,gy-18+i*2,LW,2,fc);}for(let i=0;i<5;i++){g.globalAlpha=0.5-i*0.1;R(0,gy+i*2,LW,2,fc);}g.globalAlpha=1;}
   for(const o of S.obs)if(o.x<W+40)drawObs(o,gy);
   for(const k of S.picks)if(k.x<W+20)drawPick(k,gy);
   g.globalAlpha=1;
@@ -1108,9 +1113,9 @@ function render(time){
   const sx=S.shake>0?Math.round(rnd(-1,1)*S.shake*8)*2:0,sy=S.shake>0?Math.round(rnd(-1,1)*S.shake*6)*2:0;
   ctx.setTransform(sc,0,0,sc,0,0);
   if(ST[si].hi){X=ctx;ctx.imageSmoothingEnabled=true;ctx.save();ctx.translate(sx,sy);drawWorldHi(si,VL);ctx.restore();ctx.imageSmoothingEnabled=false;}
-  else{drawWorld(si,VL);ctx.imageSmoothingEnabled=false;
+  else{drawWorld(si,VL);ctx.imageSmoothingEnabled=!!ST[si].soft;if(ST[si].soft)ctx.imageSmoothingQuality='low';
     if(sx||sy){ctx.fillStyle=pal.g2;ctx.fillRect(0,0,W,VH);}
-    ctx.drawImage(lo,0,0,LW,LH,sx,sy,LW*2,LH*2);}
+    ctx.drawImage(lo,0,0,LW,LH,sx,sy,LW*2,LH*2);ctx.imageSmoothingEnabled=false;}
   if(S.tear>0){ctx.fillStyle=pal.hud;ctx.globalAlpha=Math.min(0.5,S.tear);for(let i=0;i<5;i++)ctx.fillRect(0,Math.floor(hash(i+Math.floor(S.tear*20))*VH),W,2+hash(i+3)*5);ctx.globalAlpha=1;}
   for(const q of S.pops){ctx.globalAlpha=clamp((0.9-q.t)*3,0,1);txt(q.text,clamp(q.x,70,W-70),q.y+YO,q.size,pal[q.key]||pal.hud,'center',true);}
   ctx.globalAlpha=1;
