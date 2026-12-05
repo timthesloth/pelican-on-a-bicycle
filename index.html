@@ -243,7 +243,7 @@ const inp={jump:false,duck:false};
 try{best=+localStorage.getItem('pelicanBest')||0;muted=localStorage.getItem('pelicanMute')==='1';}catch(e){}
 
 function reset(){
-  S={stats:{},t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
+  S={stats:{},streakK:'',streakN:0,t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
      nextObs:560,dead:false,deadT:0,shake:0,banner:null,flash:0,aiUsed:false,beatT:0,beatN:0,botT:null,
      tear:0,noise:0,killer:'',newBest:false,quip:'',didTrick:false,tricks:0,
      p:{y:0,vy:0,ground:true,jbuf:0,duckAmt:0,pedal:0,rot:0,x:0,trick:0,trickN:0}};
@@ -288,12 +288,12 @@ function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1
 /* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
 /* What a run earned its bonus points from, kept per run for the tally on the finish card: [name, colour] in display order */
 const STAT={'SPAGHETTI BENCHMARK':'SPAGHETTI','COMPUTE! METER MAXED':'NVIDIA COMPUTE','CLEAN DATA! METER LOCKED 8s':'SCALE DATA',BACKFLIP:'FLIPS','DOUBLE FLIP':'FLIPS','TRIPLE FLIP':'FLIPS','MEGA FLIP':'FLIPS'};
-const STATS=[['STRAWBERRIES','#e8604a'],['SPAGHETTI','#e9cf8a'],['NVIDIA COMPUTE','#76b900'],['SCALE DATA','#ffffff'],['FLIPS','#6fb7ff'],['FLIPPED OVER IT','#f2c12e'],['FLIP GRAB','#f2c12e'],['OVER THE PARROT','#6fce6a'],['CLOSE CALL','#b9c2d4']];
+const STATS=[['STRAWBERRIES','#e8604a'],['SPAGHETTI','#e9cf8a'],['NVIDIA COMPUTE','#76b900'],['SCALE DATA','#ffffff'],['FLIPS','#6fb7ff'],['FLIPPED OVER IT','#f2c12e'],['FLIP GRAB','#f2c12e'],['OVER THE PARROT','#6fce6a'],['JUMP STREAK','#6fb7ff'],['DUCK STREAK','#c08cff'],['CLOSE CALL','#b9c2d4']];
 function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;
-  {const sk=label?(STAT[label]||label):'STRAWBERRIES',st=S.stats[sk]||(S.stats[sk]={n:0,p:0});st.n++;st.p+=v;}
+  {const sk=label?(STAT[label]||label.replace(/ \u00d7\d+$/,'')):'STRAWBERRIES',st=S.stats[sk]||(S.stats[sk]={n:0,p:0});st.n++;st.p+=v;}
   S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,fg:300,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
+const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,fg:300,sk:40,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
 /* Speed is flat within a level and steps up 12% at each new one, so a level-up is felt */
 const levelSpeed=L=>Math.min(1870,TUNE.v0*Math.pow(TUNE.sp,L-1));
 /* Levels advance on score. A level needs `secs` seconds of unmultiplied distance points. Measured with the autopilot: surviving
@@ -437,10 +437,14 @@ function update(dt){
       if(!p.ground)p.over=true;
       if(o.y0<40)o.minC=Math.min(o.minC,p.y-(o.y0+o.h));
       if(o.kind==='parrotH'&&p.y>=o.y0+o.h)o.over=true;
+      if(p.y>=o.y0+o.h)o.how='JUMP';else if(inp.duck&&!o.how)o.how='DUCK';
       if(p.y<o.y0+o.h&&p.y+ph>o.y0){
         die(o);break;
       }
     }else if(ox1<=px0&&!o.passed){o.passed=true;if(o.kind==='captcha')sfx.tick();
+      // a streak: the third obstacle in a row cleared the same way, and each one after it, pays a growing bonus
+      if(o.how){if(S.streakK===o.how)S.streakN++;else{S.streakK=o.how;S.streakN=1;}
+        if(S.streakN>=3){addScore(TUNE.sk*Math.min(S.streakN-2,6),PX+40,GY-p.y-110,o.how+' STREAK \u00d7'+S.streakN,'hl',TUNE.hc);sfx.near();}}
       if(o.over){addScore(300,PX+20,GY-p.y-84,'OVER THE PARROT','gold',1);sfx.trick(2);}
       if(o.y0<40&&o.minC>=0&&o.minC<14){addScore(50,PX+20,GY-p.y-84,'CLOSE CALL','hl',TUNE.hc);sfx.near();}}
   }
