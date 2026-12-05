@@ -62,7 +62,7 @@
   .tip{font-family:inherit;font-size:10px;width:18px;height:18px;padding:0;margin-left:4px;border:1px solid #5a6478;border-radius:50%;background:transparent;color:#9aa3b5;cursor:pointer;vertical-align:1px}
   .tip:hover,.tip[aria-expanded=true]{color:#10151f;background:#e9dfc6;border-color:#e9dfc6}
   #vTip{position:absolute;left:6px;right:6px;top:24px;margin:0;padding:8px 10px;background:#0a0e16;border:1px solid #e9dfc6;color:#e9dfc6;z-index:3;text-align:left;line-height:1.35;box-shadow:0 4px 0 rgba(5,8,14,.6)}
-  #vInfo:hover~#vTip,#vLead:hover+#vTip{display:block}
+  #vLead:hover+#vTip{display:block}
   #vSend{border-color:#f2d16b;color:#f2d16b}
   .tab{flex:1}.tab.on{background:#e9dfc6;border-color:#e9dfc6;color:#10151f}
   #tabs{display:flex;gap:6px;margin:6px 12px 0}
@@ -241,8 +241,6 @@ let look=newLook(),D3=false,SI=0;
 let S,mode='title',auto=false,quiet=false,muted=false,best=0,ac=null,pal=ST[2].p,isTouch=false;
 try{isTouch=matchMedia('(pointer:coarse)').matches;}catch(e){}
 const inp={jump:false,duck:false};
-/* Turning the autopilot on disqualifies this browser from the scoreboards for good */
-let dq=false;try{dq=localStorage.getItem('pelicanDQ')==='1';}catch(e){}
 try{best=+localStorage.getItem('pelicanBest')||0;muted=localStorage.getItem('pelicanMute')==='1';}catch(e){}
 
 function reset(){
@@ -1302,7 +1300,7 @@ async function initCaps(){
     },()=>{clearTimeout(timer);boardState='err';renderBoard();});
   }catch(e){clearTimeout(timer);boardState='err';renderBoard();}
 }
-const canPost=()=>!!(ovMode==='dead'&&run&&!run.ai&&!dq&&run.score>0&&(db||sb)&&uid&&canWrite!==false);
+const canPost=()=>!!(ovMode==='dead'&&run&&!run.ai&&run.score>0&&(db||sb)&&uid&&canWrite!==false);
 /* Verifying a work email signs the player in (Supabase Auth: a one-time code or link by email). The address stays in Supabase's
    private user table; the page only ever gets its own session back, and the server works out the lab from the address itself. */
 function authCall(path,body,tok){const h={apikey:CFG.supabaseKey,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
@@ -1317,7 +1315,7 @@ async function sbCall(fn,body){const h={apikey:CFG.supabaseKey,'Content-Type':'a
   if(tok)h.Authorization='Bearer '+tok;else if(CFG.supabaseKey.slice(0,3)==='eyJ')h.Authorization='Bearer '+CFG.supabaseKey;
   const r=await fetch(CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)});
   if(!r.ok)throw {code:'http_'+r.status};return r.status===204?null:r.json();}
-function renderVerify(){const on=sb&&ovMode&&!dq&&!(run&&run.ai&&ovMode==='dead'),l=labOf(myLab),st=auth?3:vStep;
+function renderVerify(){const on=sb&&ovMode&&!(run&&run.ai&&ovMode==='dead'),l=labOf(myLab),st=auth?3:vStep;
   $('vLead').style.display=auth?'none':'block';if(auth)$('vTip').hidden=true;
   $('verify').style.display=on?'block':'none';
   for(let i=0;i<4;i++)$('vS'+i).style.display=i===st?'flex':'none';
@@ -1341,7 +1339,7 @@ async function checkCode(){const em=$('vEmail').value.trim().toLowerCase(),code=
 /* Once verified, the score on screen (or, after arriving by the emailed link, the saved best run) is posted again so it picks up the lab tag */
 function afterVerify(){renderVerify();
   if(canPost()&&cleanName(nmIn.value).length>=2){postScore();return;}
-  if(sb&&!dq&&uid&&myName&&bestRun&&bestRun.score>0)sbCall('submit_score',{p_id:uid,p_name:myName,p_score:bestRun.score,p_level:bestRun.level,p_secs:bestRun.secs}).then(loadBoardSB,()=>{});
+  if(sb&&uid&&myName&&bestRun&&bestRun.score>0)sbCall('submit_score',{p_id:uid,p_name:myName,p_score:bestRun.score,p_level:bestRun.level,p_secs:bestRun.secs}).then(loadBoardSB,()=>{});
   else if(sb)loadBoardSB();}
 /* Arriving from the emailed link: the session is in the URL fragment */
 function linkSignIn(){let m;try{m=new URLSearchParams(location.hash.slice(1));}catch(e){return;}
@@ -1387,7 +1385,7 @@ function renderBoard(){
   $('rank').textContent=ovMode==='dead'&&mi>=0?'#'+(mi+1):'';
 }
 async function postScore(){
-  if(posting||!run||run.ai||dq||!(db||sb)||!uid)return;
+  if(posting||!run||run.ai||!(db||sb)||!uid)return;
   const name=cleanName(nmIn.value),msg=$('status');
   if(name.length<2){msg.textContent='Pick a tag of 2 to 11 letters or digits.';return;}
   myName=name;nmIn.value=name;try{localStorage.setItem('pelicanName',name);}catch(e){}
@@ -1431,7 +1429,7 @@ function drawHero(){
 /* The finish card tallies the run: distance first, then each kind of pickup and bonus slides in while the score counts up,
    and at the end it says where the run would rank. A tap on the tally or the picture skips to the end. */
 let tallyRun=null,tallySkip=false;
-function showRank(r){const el=$('rankLine');if(r.ai||dq||!r.score||!(sb||db))return;
+function showRank(r){const el=$('rankLine');if(r.ai||!r.score||!(sb||db))return;
   const set=n=>{if(run===r&&ovMode==='dead'&&n>0)el.textContent=(n===1?'\u2605 ':'')+'RANK #'+fmt(n);};
   const local=()=>{if(boardState!=='ok')return;const o=board.filter(x=>x.id!==uid),k=o.filter(x=>x.score>r.score).length;
     if(k<o.length||o.length<25)set(k+1);else if(run===r)el.textContent='RANK 25+';};
@@ -1462,12 +1460,11 @@ function showOverlay(m){
   if(d){
     drawHero();
     runTally();$('eraChip').textContent='L'+run.level+' \u00b7 '+run.era;
-    $('flag').textContent=run.ai?'AI RUN':dq?'UNRANKED':beat()?'BEAT '+chal.name:chal?fmt(chal.score-run.score+1)+' TO BEAT '+chal.name:run.newBest?'\u2605 BEST':'';
+    $('flag').textContent=run.ai?'AI RUN':beat()?'BEAT '+chal.name:chal?fmt(chal.score-run.score+1)+' TO BEAT '+chal.name:run.newBest?'\u2605 BEST':'';
     $('bDare').textContent=beat()?'YOU BEAT '+chal.name+' \u00b7 SEND IT BACK \u25b8':'';
     nmIn.value=myName;$('bX').href='https://x.com/intent/post?text='+encodeURIComponent(shareText());
     if(sb)loadBoardSB();
-    if(dq)$('status').textContent='Autopilot was used in this browser, so scores are not ranked.';
-    else if(db&&!run.ai&&canWrite===false)$('status').textContent='Posting needs Contributor access to this page.';
+    if(db&&!run.ai&&canWrite===false)$('status').textContent='Posting needs Contributor access to this page.';
     else if(canPost()&&myName)postScore();
   }
   renderBoard();renderVerify();ov.classList.add('show');$('panel').scrollTop=0;
@@ -1539,8 +1536,8 @@ function press(k,key){
   else{hint.nDuck++;if(!inp.duck)sfx.duck();inp.duck=true;}
 }
 function release(k){if(auto||mode!=='play')return;if(k==='jump')inp.jump=false;else inp.duck=false;}
-/* The autopilot is a testing tool only: players have no button or key for it (window.__ai below starts it from the console) */
-function toggleAI(){unlock();auto=!auto;if(auto&&!dq){dq=true;try{localStorage.setItem('pelicanDQ','1');}catch(e){}}inp.jump=inp.duck=false;if(mode!=='play')start();else if(auto)S.aiUsed=true;}
+/* The autopilot has no button or hint, only the A key (and window.__ai). A run with it on at any point is an AI run and never posts. */
+function toggleAI(){unlock();auto=!auto;inp.jump=inp.duck=false;if(mode!=='play')start();else if(auto)S.aiUsed=true;}
 function toggleMute(){unlock();muted=!muted;try{localStorage.setItem('pelicanMute',muted?'1':'0');}catch(e){}}
 const KEYS={Space:'jump',ArrowUp:'jump',KeyW:'jump',ArrowDown:'duck',KeyS:'duck'};
 addEventListener('keydown',e=>{
@@ -1548,6 +1545,8 @@ addEventListener('keydown',e=>{
   if(tg==='BUTTON'||tg==='A'){if(e.code==='Space'||e.code==='Enter')return;}
   if(e.code==='Escape'&&ovMode==='board'){hideOverlay();return;}
   if(e.code==='KeyM'&&!e.repeat){toggleMute();return;}
+  if(e.code==='KeyA'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleAI();return;} // unadvertised: a run with the autopilot on at any point does not count
+
   let k=KEYS[e.code];if(e.code==='Enter'&&mode!=='play')k='jump';
   if(k){e.preventDefault();if(!e.repeat)press(k,true);}
 });
