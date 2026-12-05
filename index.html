@@ -1079,7 +1079,7 @@ function txt(s,x,y,size,fill,align,bold){ctx.font=(bold?'700 ':'')+size+'px '+FO
   ctx.fillStyle=pal.sh;ctx.fillText(s,x+2,y+2);ctx.fillStyle=fill||pal.hud;ctx.fillText(s,x,y);}
 function fitTxt(s,x,y,size,fill,maxW,bold){ctx.font=(bold?'700 ':'')+size+'px '+FONT;const w=ctx.measureText(s).width;
   if(w>maxW)size=Math.max(6,Math.floor(size*maxW/w));txt(s,x,y,size,fill,'center',bold);}
-const BTN={snd:()=>({x:W-50,y:10,w:40,h:22}),ai:()=>({x:W-96,y:10,w:40,h:22}),top:()=>({x:W-142,y:10,w:40,h:22}),
+const BTN={snd:()=>({x:W-50,y:10,w:40,h:22}),top:()=>({x:W-96,y:10,w:40,h:22}),
   start:()=>({x:W/2-84,y:VH/2-12,w:168,h:44})};
 function drawBtn(b,label,on,icon){ctx.fillStyle=on?pal.gold:pal.sh;ctx.fillRect(b.x,b.y,b.w,b.h);
   ctx.strokeStyle=pal.hud;ctx.lineWidth=2;ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);
@@ -1201,7 +1201,7 @@ function buildLogo(){try{
   logo=base.c;}catch(e){}}
 function drawHUD(time){
   const P=pal;
-  drawBtn(BTN.snd(),'',false,'note');drawBtn(BTN.ai(),'AI',auto);
+  drawBtn(BTN.snd(),'',false,'note');
   if(mode==='title'){drawBtn(BTN.top(),'',false,'cup');return;}
   const s=String(Math.floor(S.score));txt(s,14,34,24,P.hud,'left',true);
   const m=mult();if(m>1.05){ctx.font='700 24px '+FONT;txt('x'+m.toFixed(1),22+ctx.measureText(s).width,34,14,P.gold,'left',true);}
@@ -1254,7 +1254,7 @@ function render(time){
     txt(isTouch?'OR TAP ANYWHERE':'OR PRESS SPACE',W/2,sb.y+sb.h+18,isTouch&&W<700?13:9,'#b9c2d4');
     if(isTouch){const u=W<700?6:4,hy=sb.y+sb.h+u*9+(isTouch&&W<700?18:12),dx=u*14+6;touchHint('jump',W/2-dx,hy,1,u,time);touchHint('duck',W/2+dx,hy,1,u,time);
       txt('TAP AGAIN IN MID-AIR FOR A TRICK',W/2,hy+u*11+(W<700?26:16),W<700?16:10,'#b9c2d4');}
-    else{txt('SPACE / UP: JUMP   ·   DOWN: DUCK   ·   A: AI DRIVES',W/2,cy+144,10,'#b9c2d4');
+    else{txt('SPACE / UP: JUMP   ·   DOWN: DUCK',W/2,cy+144,10,'#b9c2d4');
       txt('PRESS UP AGAIN IN MID-AIR FOR A TRICK',W/2,cy+160,10,'#b9c2d4');}
     if(best)txt('BEST '+best,W/2,VH-16,10,'#f2d16b');
   }
@@ -1535,6 +1535,7 @@ function press(k,key){
   else{hint.nDuck++;if(!inp.duck)sfx.duck();inp.duck=true;}
 }
 function release(k){if(auto||mode!=='play')return;if(k==='jump')inp.jump=false;else inp.duck=false;}
+/* The autopilot is a testing tool only: players have no button or key for it (window.__ai below starts it from the console) */
 function toggleAI(){unlock();auto=!auto;inp.jump=inp.duck=false;if(mode!=='play')start();else if(auto)S.aiUsed=true;}
 function toggleMute(){unlock();muted=!muted;try{localStorage.setItem('pelicanMute',muted?'1':'0');}catch(e){}}
 const KEYS={Space:'jump',ArrowUp:'jump',KeyW:'jump',ArrowDown:'duck',KeyS:'duck'};
@@ -1542,7 +1543,6 @@ addEventListener('keydown',e=>{
   const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
   if(tg==='BUTTON'||tg==='A'){if(e.code==='Space'||e.code==='Enter')return;}
   if(e.code==='Escape'&&ovMode==='board'){hideOverlay();return;}
-  if(e.code==='KeyA'&&!e.repeat){toggleAI();return;}
   if(e.code==='KeyM'&&!e.repeat){toggleMute();return;}
   let k=KEYS[e.code];if(e.code==='Enter'&&mode!=='play')k='jump';
   if(k){e.preventDefault();if(!e.repeat)press(k,true);}
@@ -1556,7 +1556,6 @@ addEventListener('pointerdown',e=>{
   if(ovMode)return;
   const r=cv.getBoundingClientRect(),lx2=(e.clientX-r.left)/r.width*W,ly=(e.clientY-r.top)/r.height*VH;
   if(inBtn(BTN.snd(),lx2,ly)){toggleMute();return;}
-  if(inBtn(BTN.ai(),lx2,ly)){toggleAI();return;}
   if(mode==='title'&&inBtn(BTN.top(),lx2,ly)){if(sb)loadBoardSB();showOverlay('board');return;}
   if(mode==='title'){if(e.pointerType==='touch'||inBtn(BTN.start(),lx2,ly)){unlock();start();}return;} // a touch anywhere starts; a mouse uses the button
   if(mode!=='play'){press('jump');return;}
@@ -1615,6 +1614,7 @@ window.__times=(cfg,maxL,tricks)=>{Object.assign(TUNE,cfg);mkThr();const a=auto;
 window.__rate=(L,secs,noTrick,bad)=>{const keep=TUNE.secs;TUNE.secs=1e6;mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;if(noTrick)S.noise=0.001;S.bad=bad;
   S.level=L;S.score=thr(L)+1;S.speed=levelSpeed(L);const s0=S.score,d0=S.dist;let t=0;while(t<secs&&!S.dead){update(STEP);t+=STEP;}const r=(S.score-s0)/((S.dist-d0)*0.03),d=S.dead;window.__dbg=[S.tricks,S.bails||0,S.obsN||0];
   TUNE.secs=keep;mkThr();quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return d?-1:+r.toFixed(2);};
+window.__ai=toggleAI;
 window.__logo=()=>logo.toDataURL();
 window.__zoo=(n)=>{__lvl(n);const mo=(k,x,v)=>{const o=makeObs(k,x);if(v!==undefined)o.v=v;return o;},c=mo('captcha',30);c.passed=true;
   S.obs=[c,mo('captcha',180),mo('pol',235,0),mo('pol',290,1),mo('clips',350),mo('eu',445),mo('rack',530),mo('parrotH',160)];S.obs[7].vx=0;S.nextObs=S.dist+1e6;
