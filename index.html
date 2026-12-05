@@ -106,7 +106,7 @@
   <button id="bDare" class="ib"></button>
   <div id="acts">
     <button id="retry" class="ib big" aria-label="Retry" title="Retry"></button>
-    <button id="bCopy" class="ib" aria-label="Copy brag text" title="Copy brag text"><svg viewBox="0 0 24 24"><path d="M9 9h10v10H9zM5 15V5h10"/></svg></button>
+    <button id="bCopy" class="ib" aria-label="Copy score card and text" title="Copy score card and text"><svg viewBox="0 0 24 24"><path d="M9 9h10v10H9zM5 15V5h10"/></svg></button>
     <a id="bX" class="ib" target="_blank" rel="noopener" aria-label="Post on X" title="Post on X">X</a>
     <button id="bCard" class="ib" aria-label="Save score card" title="Save score card"><svg viewBox="0 0 24 24"><path d="M12 4v10M7 10l5 5 5-5M5 20h14"/></svg></button>
     <button id="bBoard" class="ib" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 3M16 6h4v2a3 3 0 0 1-4 3M12 14v4M8 20h8"/></svg></button>
@@ -356,7 +356,7 @@ function die(o){
   if(mode==='play'){sfx.die();
     const sc0=Math.floor(S.score);
     if(!S.aiUsed&&sc0>best){best=sc0;S.newBest=true;try{localStorage.setItem('pelicanBest',best);bestRun={score:sc0,level:S.level,secs:+S.t.toFixed(1)};localStorage.setItem('pelicanBestRun',JSON.stringify(bestRun));}catch(e){}}
-    run={score:sc0,level:S.level,secs:+S.t.toFixed(1),ai:S.aiUsed,quip:S.quip,newBest:S.newBest,
+    run={score:sc0,level:S.level,secs:+S.t.toFixed(1),ai:S.aiUsed,killer:String(o.kind||'').replace(/^parrot.$/,'parrot'),quip:S.quip,newBest:S.newBest,
       era:ERAS[Math.min(S.level,ERAS.length)-1].date,dist:S.dist,look,
       stats:STATS.filter(q=>S.stats[q[0]]).map(q=>[q[0],S.stats[q[0]].n,Math.round(S.stats[q[0]].p),q[1]])};ovDue=true;
     mode='dead';}
@@ -1407,10 +1407,28 @@ async function postScore(){
 function shareText(){
   const link=PUBLIC?PUBLIC+'?c='+run.score+(myName&&!run.ai?'-'+myName.replace(/ /g,'_'):''):SHARE_URL;
   if(beat())return 'I just beat '+(chal.name==='SOMEONE'?'your':chal.name+"'s")+' '+fmt(chal.score)+' with '+fmt(run.score)+' on Pelican on a Bicycle: Benchmaxxed. Your move. '+link;
-  const fl=labOf(myLab),forLab=!run.ai&&fl?' for '+fl[1]:'';
-  return (run.ai?'My AI autopilot scored ':'My pelican ('+run.look.name+') scored ')+fmt(run.score)+forLab+' on Pelican on a Bicycle: Benchmaxxed and made it to '+run.era+
-    ' ('+run.secs+'s). '+(run.ai?'Can you beat the machine? ':'Can you out-pedal a pelican? ')+
-    link;
+  const fl=labOf(myLab),forLab=!run.ai&&fl?' for '+fl[1]:'',r=run,st={};for(const q of r.stats||[])st[q[0]]=q[1];
+  const pick=a=>a[(r.score+Math.round(r.secs*10))%a.length]; // the same run always gets the same line, so Copy and X agree
+  const END={captcha:['failed a CAPTCHA','could not prove it was human'],pol:['was stopped by a senator\'s moratorium','got regulated mid-pedal'],
+    clips:['was turned into paperclips','met the paperclip maximizer'],rack:['crashed into a GPU cluster','hit a very expensive datacenter'],
+    eu:['was flattened by the EU AI Act','could not clear the EU AI Act'],parrot:['was taken out by a stochastic parrot','lost an argument with a stochastic parrot']};
+  const end=pick(END[r.killer]||['wiped out']),who=r.ai?'My AI autopilot':'My pelican ('+r.look.name+')';
+  let line=who+' '+end+' in '+r.era+' with '+fmt(r.score)+' points'+forLab+' on Pelican on a Bicycle: Benchmaxxed.';
+  /* one detail from the run, the most notable first */
+  const f=st.FLIPS||0,flair=r.level>=9?'Made it past superintelligence.':st['FLIP GRAB']>=2?st['FLIP GRAB']+' mid-flip grabs.':f>=4?f+' flips on the way.':
+    st['OVER THE PARROT']>=2?'Hopped '+st['OVER THE PARROT']+' parrots.':st['CLOSE CALL']>=3?st['CLOSE CALL']+' close calls.':
+    st['BUNNY HOP']?'Bunny hops included.':st.SPAGHETTI?'Passed the spaghetti benchmark.':r.secs<8?'It lasted '+r.secs+' seconds.':'';
+  if(flair)line+=' '+flair;
+  const CTA={captcha:['Prove you are more human than a pelican.','Think you can tick the box?'],pol:['See if you can out-pedal Congress.','Can you clear the moratorium?'],
+    clips:['Can you escape the maximizer?','Try not to become office supplies.'],rack:['Can you clear the datacenter?','Bet you cannot jump a GPU rack.'],
+    eu:['Can you out-pedal regulation?','See how far you get before compliance.'],parrot:['Can you dodge the parrot?','The parrot is waiting for you.']};
+  const cta=r.ai?pick(['Can you beat the machine?','A bot did this. Surely a human can do better?','The autopilot set the bar. Clear it.','Humans, this is your benchmark to beat.'])
+    :r.level>=9?pick(['How far past ASI can you get?','Can you outrun the timeline?'])
+    :r.secs<8?pick(['You can definitely do better than this.','Surely you can last longer.'])
+    :r.newBest&&r.score%2?pick(['New personal best. Come take it.','That is my record. Beat it.'])
+    :f>=6&&r.score%3===0?'Bet you cannot land '+f+' flips.'
+    :pick((CTA[r.killer]||[]).concat(['Can you out-pedal a pelican?','How far down the timeline can you get?']));
+  return line+' '+cta+' '+link;
 }
 /* The dare loop: beating a challenge link puts "send it back" first on the finish card */
 const beat=()=>!!(chal&&run&&!run.ai&&run.score>chal.score);
@@ -1508,13 +1526,18 @@ $('tP').addEventListener('click',()=>{boardTab='p';renderBoard();});
 $('tL').addEventListener('click',()=>{boardTab='l';renderBoard();});
 $('bDare').addEventListener('click',()=>$('bCopy').click());
 $('bCopy').addEventListener('click',()=>{
-  if(!(window.claude&&window.claude.use)&&navigator.share){ // public host: hand the brag and the score card to the phone's share sheet
+  const touch=matchMedia&&matchMedia('(pointer:coarse)').matches;
+  if(touch&&!(window.claude&&window.claude.use)&&navigator.share){ // phones: hand the brag and the score card to the share sheet
     const data={text:shareText()};
     try{const f=new File([makeCard()],'pelican-score.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))data.files=[f];}catch(e){}
     navigator.share(data).catch(()=>{});return;}
   const text=shareText(),msg=$('status'),fallback=()=>{const ta=$('shareTxt');ta.value=text;ta.style.display='block';ta.focus();ta.select();
     msg.textContent='Copying is blocked here. Select the text below and copy it.';};
-  try{navigator.clipboard.writeText(text).then(()=>{msg.textContent='Copied. Paste it anywhere.';},fallback);}catch(e){fallback();}
+  const plain=()=>{try{navigator.clipboard.writeText(text).then(()=>{msg.textContent='Copied the text. Paste it anywhere.';},fallback);}catch(e){fallback();}};
+  /* the clipboard gets the score card and the brag together: paste into a chat for the picture, into a text box for the words */
+  try{const item=new ClipboardItem({'image/png':new Blob([makeCard()],{type:'image/png'}),'text/plain':new Blob([text],{type:'text/plain'})});
+    navigator.clipboard.write([item]).then(()=>{msg.textContent='Copied your score card and a line to go with it. Paste it anywhere.';},plain);}
+  catch(e){plain();}
 });
 $('bCard').addEventListener('click',()=>{
   const msg=$('status');if(!dl||!run)return;
@@ -1622,7 +1645,7 @@ window.__logo=()=>logo.toDataURL();
 window.__zoo=(n)=>{__lvl(n);const mo=(k,x,v)=>{const o=makeObs(k,x);if(v!==undefined)o.v=v;return o;},c=mo('captcha',30);c.passed=true;
   S.obs=[c,mo('captcha',180),mo('pol',235,0),mo('pol',290,1),mo('clips',350),mo('eu',445),mo('rack',530),mo('parrotH',160)];S.obs[7].vx=0;S.nextObs=S.dist+1e6;
   S.picks=[mkPick('berry',200,90),mkPick('berry',225,120),mkPick('nvidia',345,110),mkPick('scale',400,150),mkPick('spag',460,26)];S.p.pedal=2;render(performance.now());};
-window.__tune=TUNE;window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
+window.__share=(o)=>{const k=run;if(o)run=Object.assign({},run,o);const t=shareText();run=k;return t;};window.__tune=TUNE;window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
 reset();resize();initCaps();
 buildLogo();
 if(document.fonts&&document.fonts.load){document.fonts.load('10px Silkscreen').catch(()=>{});document.fonts.load('700 10px Silkscreen').then(buildLogo,()=>{});}
