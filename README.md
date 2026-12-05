@@ -4,8 +4,8 @@ An endless runner about the SVG pelican on a bicycle, pedalling through the AI 2
 
 ## Play
 
-- **Jump:** Space, Up, or tap the right side of the screen. Hold for a higher jump.
-- **Duck:** Down, or hold the left side. Ducking in mid-air slams you down.
+- **Jump:** Space, Up, or tap anywhere on a touch screen. Hold for a higher jump.
+- **Duck:** Down, or swipe down and hold on a touch screen. Ducking in mid-air slams you down.
 - **Trick:** press jump again in mid-air for a backflip.
 - **A** lets the autopilot drive (those runs are not ranked). **M** mutes.
 
@@ -23,7 +23,7 @@ Levels advance on score. Each level is an era of the timeline, and the graphics 
 
 1. Push these files to a public repository.
 2. In the repository: Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`.
-3. The game is then at `https://timthesloth.github.io/pelican-on-a-bicycle/`.
+3. The game is then at `https://pelicanonabicycle.com/`.
 
 The link-preview tags near the top of `index.html` must contain that full address (search for `og:url`).
 
