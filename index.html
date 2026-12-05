@@ -69,7 +69,9 @@
   #board li:nth-child(odd){background:rgba(255,255,255,.04)}
   #board li.me{background:#2a3246;outline:1px solid #f2d16b;color:#f2d16b}
   #board .rk{width:30px}#board .nmv{flex:1;overflow:hidden;white-space:nowrap}
-  #board .lb{width:42px;font-size:10px;line-height:17px;white-space:nowrap}
+  #board .lb{width:42px;font-size:10px;line-height:17px;white-space:nowrap;text-align:center}
+  #board img{width:16px;height:16px;vertical-align:-3px;background:#fff;border-radius:3px;padding:1px;image-rendering:auto;margin-right:6px}
+  #board .lb img{margin-right:0}
   #board .lv{width:40px;opacity:.55;text-align:right}#board .scv{min-width:70px;text-align:right}
 </style>
 </head>
@@ -1176,6 +1178,11 @@ function loadBoardSB(){
     board=(rows||[]).map((x,i)=>({id:x.me&&uid?uid:'row'+i,name:cleanName(x.name)||'???',score:num(x.score),level:num(x.level),lab:labOf(x.lab)?x.lab:''})).filter(r=>r.score>0);
     boardState='ok';renderBoard();},()=>{if(boardState!=='ok')boardState='err';renderBoard();});
 }
+/* A lab's logo is its website's icon, fetched from Google's favicon service; if that fails the short text tag is shown instead */
+function labMark(el,l,keepText){const dom=l[5][0];if(!dom){if(!keepText)el.textContent=l[2];return;}
+  const im=document.createElement('img');im.alt=l[2];im.title=l[1];im.width=im.height=16;im.loading='lazy';im.referrerPolicy='no-referrer';
+  im.onerror=()=>{im.remove();if(!keepText)el.textContent=l[2];};
+  im.src='https://www.google.com/s2/favicons?sz=64&domain='+dom;el.insertBefore(im,el.firstChild);}
 function renderBoard(){
   const list=$('board');list.textContent='';
   $('boardMsg').textContent=boardState==='off'?(window.claude&&window.claude.use?'The leaderboard is not available in this view. Open the page on claude.ai while signed in.':'The leaderboard is not switched on yet.')
@@ -1189,12 +1196,12 @@ function renderBoard(){
   if(boardTab==='l'){
     if(boardState==='ok'&&!labBoard.length)$('boardMsg').textContent='No lab has scored yet. Verify your work email to put yours on the board.';
     labBoard.forEach((r,i)=>{const li=document.createElement('li'),l=labOf(r.lab);if(r.lab===myLab)li.className='me';
-      cell(li,'rk',(i+1)+'.');cell(li,'nmv',l[1]);cell(li,'lv','\u00d7'+r.players);cell(li,'scv',fmt(r.total));list.appendChild(li);});
+      cell(li,'rk',(i+1)+'.');cell(li,'nmv',l[1]);labMark(li.lastChild,l,true);cell(li,'lv','\u00d7'+r.players);cell(li,'scv',fmt(r.total));list.appendChild(li);});
   }else{
     const rows=board.slice(0,10).map((r,i)=>[i+1,r]);
     if(mi>=10)rows.push([mi+1,board[mi]]);
     for(const [rank,r] of rows){const li=document.createElement('li');if(r.id===uid)li.className='me';
-      cell(li,'rk',rank+'.');cell(li,'nmv',r.name);const lb=document.createElement('span'),l=labOf(r.lab);lb.className='lb';lb.textContent=l?l[2]:'';if(l)lb.style.color=/^#(1|2|3)/.test(l[3])?l[4]:l[3];li.appendChild(lb);
+      cell(li,'rk',rank+'.');cell(li,'nmv',r.name);const lb=document.createElement('span'),l=labOf(r.lab);lb.className='lb';if(l){lb.style.color=/^#(1|2|3)/.test(l[3])?l[4]:l[3];labMark(lb,l);}li.appendChild(lb);
       cell(li,'lv','L'+r.level);cell(li,'scv',fmt(r.score));list.appendChild(li);}
   }
   $('postRow').style.display=canPost()?'flex':'none';
