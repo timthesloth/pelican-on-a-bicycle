@@ -268,6 +268,9 @@ const sfx={
 /* The multiplier is a meter from x1 to x(1+mx): every pickup, flip and close call fills it, and it drains over time.
    It multiplies the distance points, so keeping it full is what makes a level go by faster. */
 const mult=()=>1+TUNE.mx*Math.pow(S.combo,TUNE.pw);
+/* How fast the ride looks, 0 at the first level's speed to 1 at top speed: it drives the speed streaks, the scarf, the
+   wind tuck and the dust off the back wheel */
+const speedF=()=>S.dead?0:Math.pow(clamp(((S.speed||TUNE.v0)-TUNE.v0)/(1870-TUNE.v0),0,1),0.6);
 function pop(text,x,y,key,size){S.pops.push({text,x,y,key:key||'gold',size:size||10,t:0});}
 function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1)*(spd||220);
   S.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-80,t:0,life:rnd(0.3,0.7),key});}}
@@ -392,6 +395,7 @@ function update(dt){
   S.score+=v*dt*0.03*mult(); // distance points, times the meter
   // player
   p.jbuf-=dt;p.pedal+=v*dt/15;
+  if(p.ground&&!S.dead&&!quiet&&Math.random()<speedF()*dt*45)S.parts.push({x:PX-22+rnd(-4,4),y:GY-2,vx:rnd(-0.5,-0.2)*v,vy:rnd(-70,-10),t:0,life:0.28,key:'g3'});
   if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;p.over=false;sfx.jump();
     for(let i=0;i<3;i++)S.parts.push({x:PX-10,y:GY-2,vx:rnd(-160,-40),vy:rnd(-90,-20),t:0,life:0.3,key:'g3'});}
   if(!p.ground){
@@ -508,7 +512,7 @@ function tile(c,off,y){off=((off%512)+512)%512;off=Math.round(off/Q)*Q;lx.drawIm
 
 /* The pixel pelican. Its fidelity follows the style: blocks, then a small sprite, then a shaded one, then faceted "3D". */
 function drawPelican(L,gy){
-  const p=S.p,P=pal,d=p.duckAmt,air=!p.ground&&!S.dead,t=S.t,F=SI;let a=p.pedal;
+  const p=S.p,P=pal,sf=speedF(),d=Math.max(p.duckAmt,sf*0.22),air=!p.ground&&!S.dead,t=S.t,F=SI;let a=p.pedal;
   setO((PX+p.x)/2,gy);
   if(!S.dead){g.globalAlpha=D3?0.3:0.25;if(D3)ell(1,3,Math.max(5,13-p.y/24),2,P.ink);else R(-12,1,26,Q,P.ink);g.globalAlpha=1;}
   const bk=P[look.bike]||look.bike,bw=look.gold?P.gold:P.w;
@@ -547,7 +551,7 @@ function drawPelican(L,gy){
     R(hx+3,hy-2,F>=3?19:16,2,P.beak);if(Q<2){R(hx+(F>=3?21:18),hy-1,2,1,P.beak);if(F>=3)R(hx+22,hy,1,2,P.beak);}
     R(hx+1,hy-2,tk,tk,S.dead?P.red:P.eye);
     if(look.shades){R(hx-1,hy-3,5,2,P.ink);R(hx-4,hy-3,3,1,P.ink);}
-    if(F>=3)for(let i=0;i<5;i++)R(hx-4-i*2,hy+5+Math.sin(t*12+i)*1.2+i*0.5,2,2,P[look.scarf]||look.scarf);
+    if(F>=3)for(let i=0,n=5+Math.round(sf*6);i<n;i++)R(hx-4-i*2,hy+5+Math.sin(t*(12+sf*16)+i)*1.2+i*0.5*(1-sf),2,2,P[look.scarf]||look.scarf);
     {const h=look.hat,c=P[look.hc];
       if(h===1||h===5){R(hx-3,hy-6,7,3,c);R(hx-4,hy-4,9,1,P.ink);if(h===1)R(hx,hy-8,2,2,P.hl);
         else{R(hx,hy-8,1,2,P.ink);if(Math.floor(t*14)%2)R(hx-3,hy-9,7,1,P.gold);else R(hx-1,hy-9,3,1,P.gold);}}
@@ -676,6 +680,9 @@ function drawWorld(si,L){
     for(const o of S.obs)if(o.x<W+40)drawObs(o,gy);
     for(const k of S.picks)if(k.x<W+20)drawPick(k,gy);}
   g.globalAlpha=1;
+  {const sf=speedF(),cx=(PX+S.p.x)/2,cy=gy-S.p.y/2; // speed streaks behind the rider
+    if(sf>0.08){const u1=Q>1?Q:1;for(let i=0,n=Math.round(3+sf*8);i<n;i++){const u=(S.t*(1.6+hash(i)*1.2)+hash(i+7))%1,len=(5+sf*17)*(1-u*0.5);
+      const sx=cx-13-u*(30+sf*45)-len,sy=cy-4-hash(i+3)*37;g.globalAlpha=Q>2?1:(1-u)*0.9*Math.min(1,sf*2.5);if(Q===1)R(sx+1,sy+1,len,1,P.ink);R(sx,sy,len,u1,Q>2?P.w2:P.hud);}g.globalAlpha=1;ox=oy=0;}}
   drawPelican(L,gy);
   ox=oy=0;
   for(const q of S.parts){const s=Q>1?Q:(q.t<q.life*0.5?2:1);R(q.x/2,q.y/2+yo,s,s,P[q.key]||P.hud);}
@@ -799,7 +806,7 @@ const vR=(x,y,w,h,r)=>{X.beginPath();if(X.roundRect)X.roundRect(x,y,w,h,r);else 
 
 /* The curve-drawn pelican, shared by the HD, AI, vector and wireframe looks; gadgets arrive from level 10 */
 function pelV(L){
-  const p=S.p,P=pal,d=p.duckAmt,a=p.pedal,t=S.t,vm=VM,gy=YO+GY,cx=PX+p.x,air=!p.ground&&!S.dead;
+  const p=S.p,P=pal,sf=speedF(),d=Math.max(p.duckAmt,sf*0.22),a=p.pedal,t=S.t,vm=VM,gy=YO+GY,cx=PX+p.x,air=!p.ground&&!S.dead;
   HZ=false;
   if(!S.dead&&vm<3){X.globalAlpha=vm===2?0.16:0.3;X.fillStyle=P.ink;vE(cx+2,gy+5,Math.max(12,30-p.y/10),4);X.fill();X.globalAlpha=1;}
   X.save();X.translate(cx,gy-p.y);
@@ -833,7 +840,7 @@ function pelV(L){
   X.fillStyle=S.dead?P.red:P.eye;vE(hx+2,hy-3,1.9,1.9);X.fill();
   if(vm<2){X.fillStyle='#ffffff';vE(hx+2.6,hy-3.6,0.7,0.7);X.fill();}
   if(look.shades){X.fillStyle=P.ink;if(vm===3){X.strokeStyle=P.w;X.lineWidth=1;X.strokeRect(hx-2,hy-6,10,4);}else{X.fillRect(hx-2,hy-6,10,4);X.fillRect(hx-8,hy-5,7,1.5);}}
-  for(let i=0;i<5;i++){const sx=hx-10-i*4.5,sy=hy+9+Math.sin(t*12+i)*2.2+i;if(vm===3){X.strokeStyle=P[look.scarf]||look.scarf;X.lineWidth=1;X.strokeRect(sx,sy,4.5,4.5);}else{X.fillStyle=P[look.scarf]||look.scarf;X.fillRect(sx,sy,5,5);}}
+  for(let i=0,n=5+Math.round(sf*6);i<n;i++){const sx=hx-10-i*4.5,sy=hy+9+Math.sin(t*(12+sf*16)+i)*2.2+i*(1-sf);if(vm===3){X.strokeStyle=P[look.scarf]||look.scarf;X.lineWidth=1;X.strokeRect(sx,sy,4.5,4.5);}else{X.fillStyle=P[look.scarf]||look.scarf;X.fillRect(sx,sy,5,5);}}
   {const h=look.hat,c=look.hc;
     if(h===1||h===5){X.beginPath();X.ellipse(hx,hy-5,8.5,7,0,PI,0);X.closePath();vf(c,hy-12,hy-5);
       if(h===1){vE(hx,hy-13,2.6,2.6);vf('hl',hy-16,hy-10);}else{vL([hx,hy-12,hx,hy-17],'ink',1.5);vE(hx,hy-17,8*Math.abs(Math.cos(t*14)),1.6);vf('gold',hy-19,hy-15);}}
@@ -978,6 +985,8 @@ function termWorld(lay,L){
     else{const yb=o.y0+Math.sin(t*7+o.seed)*2;row(Math.sin(t*22+o.seed)>0?'\\v/':'/^\\',yb+18,12);row("<(')=",yb+4);row('<<<',yb+4,48);if(Math.floor(t*6+o.seed)%2)row('!',yb+34,16);}}
   for(const k of S.picks){if(k.x>W+20)continue;const y=gy-k.y+4+Math.sin(t*6+k.seed)*2,b=k.kind==='berry';
     tx(b?'{3}':k.kind==='spag'?'\\@/':k.kind==='nvidia'?'[NV]':'[sc]',k.x-(b?12:16),y,b?P.gold:P.hl);}
+  {const sf=speedF();if(sf>0.08)for(let i=0,n=Math.round(1+sf*5);i<n;i++){const u=(t*(1.6+hash(i)*1.2)+hash(i+7))%1;
+      tx('-'.repeat(Math.round(2+sf*4)),PX+p.x-56-u*(60+sf*90),Math.round((gy-p.y-6-hash(i+3)*60)/16)*16,P.dim);}}
   X.save();X.translate(Math.round((PX+p.x)/8)*8,Math.round((gy-p.y)/4)*4);
   const spin=S.dead?p.rot:p.trick>0?-PI*2*(p.trick*p.trick*(3-2*p.trick)):0;
   if(spin){X.translate(0,-36);X.rotate(spin);X.translate(0,36);}
@@ -1028,6 +1037,10 @@ function drawWorldHi(si,L){
   for(const o of S.obs)if(o.x<W+40)obsV(o);
   for(const k of S.picks)if(k.x<W+20)pickV(k);
   X.globalAlpha=1;
+  {const sf=speedF(),cx=PX+S.p.x,cy=gy-S.p.y; // speed streaks behind the rider
+    if(sf>0.08){for(let i=0,n=Math.round(3+sf*8);i<n;i++){const u=(t*(1.6+hash(i)*1.2)+hash(i+7))%1,x=cx-26-u*(60+sf*90),y=cy-8-hash(i+3)*74,len=(10+sf*34)*(1-u*0.5);
+      X.globalAlpha=(1-u)*0.9*Math.min(1,sf*2.5);if(vm<2){X.strokeStyle=P.ink;X.lineWidth=3;X.beginPath();X.moveTo(x+1.5,y+1.5);X.lineTo(x-len+1.5,y+1.5);X.stroke();}
+      X.strokeStyle=P.hud;X.lineWidth=vm===3?1.5:3;X.beginPath();X.moveTo(x,y);X.lineTo(x-len,y);X.stroke();}X.globalAlpha=1;}}
   pelV(L);
   for(const q of S.parts){X.fillStyle=P[q.key]||P.hud;if(vm===3)X.fillRect(q.x,q.y+YO,2.5,2.5);else{X.beginPath();X.arc(q.x,q.y+YO,q.t<q.life*0.5?2.6:1.6,0,PI*2);X.fill();}}
   if(vm===1){X.fillStyle=P.hl;for(let i=0;i<14;i++){X.globalAlpha=0.25+0.25*Math.sin(t*3+i*1.9);X.beginPath();
