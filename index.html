@@ -1237,7 +1237,7 @@ function render(time){
 
 /* ---------- leaderboard + sharing ---------- */
 /* Public-host settings. Both Supabase values are the public (publishable) ones meant to ship in a web page; see README. */
-const CFG={shareUrl:'https://pelicanonabicycle.com/',supabaseUrl:'',supabaseKey:''};
+const CFG={shareUrl:'https://pelicanonabicycle.com/',supabaseUrl:'https://ommuzwskirvedhwxyrco.supabase.co',supabaseKey:'sb_publishable_LbeSCUwG0yxa0ZaR1bto0A_Y6QdCs32'};
 /* Off claude.ai the page's own address is the link people share */
 const PUBLIC=CFG.shareUrl||(/^https?:$/.test(location.protocol)&&!/claude|anthropic|localhost|127\.0\.0\.1/.test(location.hostname)?location.origin+location.pathname:'');
 const SHARE_URL=PUBLIC||'https://claude.ai/artifact/VZHrK6kHnxCFSnxD14NKPs';
