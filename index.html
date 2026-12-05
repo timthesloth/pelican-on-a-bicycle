@@ -193,7 +193,7 @@ const LABS=[
   ['cohr','COHERE','COHR','#39594d','#ff7759',['cohere.com','cohere.ai']],
   ['tml','THINKING MACHINES','TML','#e8e0d0','#111111',['thinkingmachines.ai']],
   ['ssi','SSI','SSI','#ffffff','#111111',['ssi.inc']],
-  ['scale','SCALE','SCALE','#7b4dff','#ff5fa8',['scale.com']],
+  ['scale','SCALE','SCALE','#ffffff','#111111',['scale.com']],
   ['hf','HUGGING FACE','HF','#ffd21e','#ff9d00',['huggingface.co']],
   ['pplx','PERPLEXITY','PPLX','#20808d','#fbfaf4',['perplexity.ai']],
   ['deep','DEEPSEEK','DEEP','#4d6bfe','#ffffff',['deepseek.com']],
@@ -319,7 +319,7 @@ function collect(k,x,y){
   if(k.kind==='berry'){addScore(25,x,y,'','red',TUNE.hb);sfx.berry();burst(x,y,4,'red',120);}
   else if(k.kind==='spag'){addScore(200,x,y,'SPAGHETTI BENCHMARK','pasta',TUNE.hs);sfx.big();burst(x,y,10,'pasta',180);}
   else if(k.kind==='nvidia'){addScore(300,x,y,'COMPUTE! METER MAXED','grn');S.combo=1;sfx.big();burst(x,y,14,'grn',220);}
-  else{addScore(300,x,y,'CLEAN DATA! METER LOCKED 8s','pur',TUNE.hs);S.hold=8;sfx.big();burst(x,y,14,'pur',220);}
+  else{addScore(300,x,y,'CLEAN DATA! METER LOCKED 8s','hl',TUNE.hs);S.hold=8;sfx.big();burst(x,y,14,'w',220);}
 }
 function startTrick(){const p=S.p;if(p.ground||p.trick>0||S.dead)return;p.trick=0.0001;sfx.jump();}
 function die(o){
@@ -602,9 +602,8 @@ function drawPick(k,gy){
     if(Q<2){R(-2,-1,1,1,P.gold);R(1,0,1,1,P.gold);R(0,2,1,1,P.gold);}}
   else if(k.kind==='nvidia'){ // green tile with the eye swirl
     R(-8,-7,16,14,'#76b900');ell(-1,0,5,3,'#ffffff');ell(0,0,3,2,'#76b900');R(-1,-1,2,2,'#ffffff');R(5,-5,2,10,'#5a8f00');}
-  else if(k.kind==='scale'){ // purple-to-pink tile with a white s
-    R(-7,-7,14,7,'#7b4dff');R(-7,0,14,7,'#e052c8');
-    R(-3,-5,7,2,'#ffffff');R(-3,-3,2,2,'#ffffff');R(-3,-1,7,2,'#ffffff');R(2,1,2,2,'#ffffff');R(-3,3,7,2,'#ffffff');}
+  else if(k.kind==='scale'){ // white tile with the mark: a large corner triangle and a small one tucked under it
+    R(-8,-8,16,16,'#ffffff');for(let i=0;i<10;i+=Q)R(-5+i,-5+i,10-i,Q,'#111111');for(let i=0;i<4;i+=Q)R(-5+i,1+i,4-i,Q,'#111111');}
   else{R(-7,1,15,2,P.paper);R(-6,3,13,2,P.paper);R(-4,5,9,1,P.o2);R(-6,-3,13,4,P.pasta);R(-4,-5,9,2,P.pasta);R(-2,-6,5,2,P.red);
     if(Q<2){R(-4,-2,3,1,P.gold);R(1,-3,3,1,P.gold);R(-1,-1,4,1,P.gold);
       g.globalAlpha=0.5;const f=(S.t*6+k.seed)%4;R(-2+Math.sin(S.t*4+k.seed),-9-f,1,2,P.hud);R(2,-8-(f+2)%4,1,2,P.hud);g.globalAlpha=1;}}
@@ -837,10 +836,11 @@ function pickV(k){
   else if(k.kind==='nvidia'){vR(x-16,y-12,32,24,4);vf('#76b900',y-12,y+12);
     X.strokeStyle=vm===3?'#76b900':'#ffffff';X.lineWidth=2.4;X.beginPath();X.ellipse(x-3,y,9,6,0,0.5,PI*2-0.5);X.stroke();
     X.beginPath();X.ellipse(x-3,y,4.5,3,0,PI*0.2,PI*1.6);X.stroke();X.fillStyle=X.strokeStyle;vE(x-3,y,1.6,1.6);X.fill();}
-  else if(k.kind==='scale'){vR(x-19,y-11,38,22,6);
-    if(vm===3)vf('pur',y-11,y+11);else{const gr=X.createLinearGradient(x-19,y-11,x+19,y+11);gr.addColorStop(0,'#7b4dff');gr.addColorStop(1,'#ff5fa8');X.fillStyle=gr;X.fill();
-      if(vm===2){X.strokeStyle=P.ink;X.lineWidth=2.5;X.stroke();}}
-    X.font='700 13px system-ui,-apple-system,sans-serif';X.textAlign='center';X.fillStyle=vm===3?P.pur:'#ffffff';X.fillText('scale',x,y+4.5);}
+  else if(k.kind==='scale'){vR(x-15,y-15,30,30,6);
+    if(vm===3){X.fillStyle='rgba(0,10,16,.78)';X.fill();X.strokeStyle='#ffffff';X.lineWidth=1.5;X.stroke();}
+    else{X.fillStyle='#ffffff';X.fill();X.strokeStyle=vm===2?P.ink:'rgba(0,0,0,.25)';X.lineWidth=vm===2?2.5:1;X.stroke();}
+    const mk=pts=>{vP(pts);if(vm===3){X.strokeStyle='#ffffff';X.lineWidth=1.5;X.stroke();}else{X.fillStyle='#111111';X.fill();X.lineJoin='round';X.strokeStyle='#111111';X.lineWidth=1.5;X.stroke();}};
+    mk([x-9,y-9.5,x+9.5,y-9.5,x+9.5,y+9]);mk([x-9,y+1.5,x-1.5,y+1.5,x-1.5,y+9]);}
   else{X.beginPath();X.arc(x,y+1,14,0,PI);X.closePath();vf('paper',y+1,y+15);vE(x,y-2,12,6);vf('pasta',y-8,y+4);vE(x+1,y-7,4,4);vf('red',y-11,y-3);
     if(vm<2){X.strokeStyle=P.gold;X.lineWidth=1;X.beginPath();X.moveTo(x-8,y-3);X.quadraticCurveTo(x-2,y-7,x+4,y-2);X.moveTo(x-5,y);X.quadraticCurveTo(x+2,y+3,x+9,y-2);X.stroke();}}
   const tw=Math.floor(t*8+k.seed*3)%4;X.fillStyle=P.hl;X.fillRect(x+[-16,14,-12,10][tw]*(big?1.5:1),y+[-12,-10,12,10][tw]*(big?1.5:1),2.5,2.5);
