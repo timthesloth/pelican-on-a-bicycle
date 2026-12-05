@@ -59,6 +59,9 @@
     color:#e9dfc6;cursor:pointer;letter-spacing:1px}
   .lab:disabled{opacity:.5}
   #vLead{font-size:11px;letter-spacing:1px;color:#f2d16b;margin:0 0 8px;line-height:1.4}
+  .tip{font-family:inherit;font-size:10px;width:18px;height:18px;padding:0;margin-left:4px;border:1px solid #5a6478;border-radius:50%;background:transparent;color:#9aa3b5;cursor:pointer;vertical-align:1px}
+  .tip:hover,.tip[aria-expanded=true]{color:#10151f;background:#e9dfc6;border-color:#e9dfc6}
+  #vTip{margin:0 14px 8px}#vLead:hover+#vTip{display:block}
   #vSend{border-color:#f2d16b;color:#f2d16b}
   .tab{flex:1}.tab.on{background:#e9dfc6;border-color:#e9dfc6;color:#10151f}
   #tabs{display:flex;gap:6px;margin:6px 12px 0}
@@ -88,9 +91,10 @@
   <div id="hero"><canvas id="heroC" width="360" height="208"></canvas>
     <div id="eraChip"></div><div id="flag"></div><div id="bigscore"></div></div>
   <div id="tally"></div><div id="rankLine" aria-live="polite"></div>
-  <div id="postRow"><input id="nm" maxlength="11" placeholder="YOUR TAG" aria-label="Leaderboard tag" autocomplete="off" autocapitalize="characters" spellcheck="false"><span id="rank"></span><button id="bPost" class="ib" aria-label="Post score" title="Post score"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+  <div id="postRow"><input id="nm" maxlength="11" placeholder="YOUR TAG" title="Your tag and score are public" aria-label="Leaderboard tag" autocomplete="off" autocapitalize="characters" spellcheck="false"><span id="rank"></span><button id="bPost" class="ib" aria-label="Post score" title="Post score"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
   <div id="verify">
-    <p id="vLead">VERIFY YOUR WORK EMAIL TO REPRESENT YOUR LAB</p>
+    <p id="vLead">REP YOUR LAB <button id="vInfo" class="tip" type="button" aria-label="Privacy details" aria-expanded="false">?</button></p>
+    <p id="vTip" class="msg" hidden>Your work email is used only to verify your lab. It is stored privately and never shown. Your tag and score are public.</p>
     <div id="vS0"></div>
     <div id="vS1"><input id="vEmail" type="email" placeholder="you@yourlab.com" aria-label="Work email" autocomplete="email" autocapitalize="off" spellcheck="false"><button id="vSend" class="lab">SEND CODE</button></div>
     <div id="vS2"><input id="vCode" inputmode="numeric" maxlength="6" placeholder="CODE" aria-label="Code from the email" autocomplete="one-time-code"><button id="vOk" class="lab">VERIFY</button></div>
@@ -1302,12 +1306,11 @@ async function sbCall(fn,body){const h={apikey:CFG.supabaseKey,'Content-Type':'a
   const r=await fetch(CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)});
   if(!r.ok)throw {code:'http_'+r.status};return r.status===204?null:r.json();}
 function renderVerify(){const on=sb&&ovMode&&!(run&&run.ai&&ovMode==='dead'),l=labOf(myLab),st=auth?3:vStep;
-  $('vLead').style.display=auth?'none':'block';
+  $('vLead').style.display=auth?'none':'block';if(auth)$('vTip').hidden=true;
   $('verify').style.display=on?'block':'none';
   for(let i=0;i<4;i++)$('vS'+i).style.display=i===st?'flex':'none';
   if(auth){const c=$('vChip');c.textContent='\u2713 '+(l?l[1]:'VERIFIED');c.style.background=l?l[3]:'#9aa3b5';c.style.color=l&&/^#(1|2|3)/.test(l[3])?'#ffffff':'#10151f';
     $('vMsg').textContent=l?'Your scores count for '+l[1]+' and your bike wears its colours.':'Verified, but that address is not on the lab list, so no lab tag.';}
-  else if(st===1&&!$('vMsg').textContent)$('vMsg').textContent='Used only to verify your lab. Your address is stored privately and never shown.';
 }
 async function sendCode(){const em=$('vEmail').value.trim().toLowerCase(),msg=$('vMsg');
   if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(em)){msg.textContent='Enter your work email address.';return;}
@@ -1417,9 +1420,9 @@ function drawHero(){
    and at the end it says where the run would rank. A tap on the tally or the picture skips to the end. */
 let tallyRun=null,tallySkip=false;
 function showRank(r){const el=$('rankLine');if(r.ai||!r.score||!(sb||db))return;
-  const set=n=>{if(run===r&&ovMode==='dead'&&n>0)el.textContent=n===1?'\u2605 THIS RUN TAKES #1 ON THE LEADERBOARD':'THIS RUN RANKS #'+fmt(n)+' ON THE LEADERBOARD';};
+  const set=n=>{if(run===r&&ovMode==='dead'&&n>0)el.textContent=(n===1?'\u2605 ':'')+'RANK #'+fmt(n);};
   const local=()=>{if(boardState!=='ok')return;const o=board.filter(x=>x.id!==uid),k=o.filter(x=>x.score>r.score).length;
-    if(k<o.length||o.length<25)set(k+1);else if(run===r)el.textContent='OUTSIDE THE TOP 25 FOR NOW';};
+    if(k<o.length||o.length<25)set(k+1);else if(run===r)el.textContent='RANK 25+';};
   if(sb)sbCall('score_rank',{p_score:r.score}).then(n=>{if(num(n))set(num(n));else local();},local);else local();}
 function runTally(){const r=run,el=$('tally'),big=$('bigscore');el.textContent='';$('rankLine').textContent='';tallyRun=r;tallySkip=false;
   const bonus=r.stats.reduce((a,q)=>a+q[2],0),rows=[['DISTANCE \u00d7 MULTIPLIER','',Math.max(0,r.score-bonus),'#e9dfc6']].concat(r.stats.map(q=>[q[0],'\u00d7'+q[1],q[2],q[3]]));
@@ -1452,7 +1455,7 @@ function showOverlay(m){
     nmIn.value=myName;$('bX').href='https://x.com/intent/post?text='+encodeURIComponent(shareText());
     if(sb)loadBoardSB();
     if(db&&!run.ai&&canWrite===false)$('status').textContent='Posting needs Contributor access to this page.';
-    else if(canPost()){if(myName)postScore();else $('status').textContent='Your tag and score are visible to everyone who can open this page.';}
+    else if(canPost()&&myName)postScore();
   }
   renderBoard();renderVerify();ov.classList.add('show');$('panel').scrollTop=0;
 }
@@ -1486,6 +1489,7 @@ $('bPost').addEventListener('click',()=>postScore());
 $('bBoard').addEventListener('click',()=>{const on=$('boardWrap').classList.toggle('show');$('bBoard').classList.toggle('on',on);});
 for(const id of ['tally','hero'])$(id).addEventListener('click',()=>{tallySkip=true;});
 nmIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();postScore();}});
+$('vInfo').addEventListener('click',()=>{const t=$('vTip'),on=t.hidden;t.hidden=!on;$('vInfo').setAttribute('aria-expanded',on?'true':'false');});
 $('vSend').addEventListener('click',sendCode);$('vOk').addEventListener('click',checkCode);
 $('vOut').addEventListener('click',()=>{vStep=1;$('vMsg').textContent='';setAuth(null);if(sb)loadBoardSB();});
 $('vEmail').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendCode();}});
