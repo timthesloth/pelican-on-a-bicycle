@@ -231,7 +231,7 @@ const inp={jump:false,duck:false};
 try{best=+localStorage.getItem('pelicanBest')||0;muted=localStorage.getItem('pelicanMute')==='1';}catch(e){}
 
 function reset(){
-  S={t:0,dist:0,level:1,speed:400,v:400,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
+  S={t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
      nextObs:560,dead:false,deadT:0,shake:0,banner:null,flash:0,aiUsed:false,beatT:0,beatN:0,botT:null,
      tear:0,noise:0,killer:'',newBest:false,quip:'',didTrick:false,tricks:0,
      p:{y:0,vy:0,ground:true,jbuf:0,duckAmt:0,pedal:0,rot:0,x:0,trick:0,trickN:0}};
@@ -273,12 +273,12 @@ function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1
 /* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
 function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,pw0:12,pw1:20,sp:1.12,ga:0.085,gb:0.06};
+const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
 /* Speed is flat within a level and steps up 12% at each new one, so a level-up is felt */
-const levelSpeed=L=>Math.min(1700,400*Math.pow(TUNE.sp,L-1));
+const levelSpeed=L=>Math.min(1870,TUNE.v0*Math.pow(TUNE.sp,L-1));
 /* Levels advance on score. A level needs `secs` seconds of unmultiplied distance points. Measured with the autopilot: surviving
    with no flips and only the pickups you run into takes about 90 s a level; every pickup plus constant flips takes about 30 s. */
-const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+Math.round(TUNE.secs*0.03*levelSpeed(k)/10)*10);}mkThr();
+const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+Math.round(TUNE.secs*0.03*levelSpeed(k)*400/TUNE.v0/10)*10);}mkThr();
 const thr=L=>THR[Math.min(L,THR.length-1)];
 const prog=()=>clamp((S.score-thr(S.level))/(thr(S.level+1)-thr(S.level)),0,1);
 function banner(a,b,c){S.banner={a,b,c:c||'',t:0};}
@@ -289,7 +289,7 @@ function makeObs(kind,x){
   else if(kind==='clips'){o.w=78;o.h=28;}
   else if(kind==='rack'){o.w=36*(3+Math.floor(rnd(3)));o.h=900;o.y0=52;}
   else if(kind==='eu'){o.w=64;o.h=36;o.y0=48;} // floats at head height: jump it or duck it
-  else if(kind[0]==='p'){o.w=42;o.h=26;o.vx=rnd(40,120);o.y0=kind==='parrotL'?6:kind==='parrotM'?50:96;}
+  else if(kind[0]==='p'){o.w=42;o.h=26;o.vx=rnd(40,120);o.y0=kind==='parrotL'?6:kind==='parrotM'?50:92;}
   return o;
 }
 const mkPick=(kind,x,y)=>({kind,x,y,seed:rnd(10),got:false});
@@ -363,6 +363,7 @@ function bot(){
     if(pk){const tk=(pk.x-PX)/S.v;if(tk<=0.31&&tk>0.12){jump=true;if(!inp.jump)p.jbuf=0.05;S.botT=pk;}}}
   else if(!p.ground&&S.botT&&S.botT.got===false&&S.botT.x>PX-16){jump=true;duck=false;
     if(!S.noise&&!p.trick&&!p.trickN&&p.vy>150&&p.vy<JV-80&&tO>1.25)startTrick();}
+  if(!p.ground&&p.vy<=0)jump=false; // the autopilot never glides, so its landings stay predictable
   inp.jump=jump;inp.duck=duck;
 }
 
@@ -392,10 +393,11 @@ function update(dt){
     for(let i=0;i<3;i++)S.parts.push({x:PX-10,y:GY-2,vx:rnd(-160,-40),vy:rnd(-90,-20),t:0,life:0.3,key:'g3'});}
   if(!p.ground){
     if(!inp.jump&&p.vy>JCUT)p.vy=JCUT;
-    p.vy-=G*(inp.duck?3:1)*dt;p.y+=p.vy*dt;
+    p.glide=inp.jump&&!inp.duck&&p.vy<0; // holding jump on the way down: the pelican flaps and falls slower
+    p.vy-=G*(inp.duck?3:p.glide?0.4:1)*dt;if(p.glide&&p.vy<-260)p.vy=-260;p.y+=p.vy*dt;
     if(p.trick>0&&(p.trick+=dt/TRICK_T)>=1){p.trick=0;p.trickN++;S.tricks++;S.didTrick=true;
       addScore(100*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl',p.trickN);sfx.trick(p.trickN);}
-    if(p.y<=0){p.y=0;p.ground=true;p.vy=0;sfx.land();
+    if(p.y<=0){p.y=0;p.ground=true;p.vy=0;p.glide=false;sfx.land();
       if(p.trick>0){p.trick=0;S.combo=0;S.hold=0;S.bails=(S.bails||0)+1;S.shake=0.12;pop('BAIL! METER LOST',PX+20,GY-70,'red',12);sfx.bail();}
       for(let i=0;i<4;i++)S.parts.push({x:PX+rnd(-20,20),y:GY-2,vx:rnd(-200,60),vy:rnd(-110,-30),t:0,life:0.3,key:'g3'});}
   }
@@ -407,10 +409,12 @@ function update(dt){
     const ox0=o.x+3,ox1=o.x+o.w-3;
     if(ox1>px0&&ox0<px1){
       if(o.y0<40)o.minC=Math.min(o.minC,p.y-(o.y0+o.h));
+      if(o.kind==='parrotH'&&p.y>=o.y0+o.h)o.over=true;
       if(p.y<o.y0+o.h&&p.y+ph>o.y0){
         die(o);break;
       }
     }else if(ox1<=px0&&!o.passed){o.passed=true;if(o.kind==='captcha')sfx.tick();
+      if(o.over){addScore(300,PX+20,GY-p.y-84,'OVER THE PARROT','gold',1);sfx.trick(2);}
       if(o.y0<40&&o.minC>=0&&o.minC<14){addScore(50,PX+20,GY-p.y-84,'CLOSE CALL','hl',TUNE.hc);sfx.near();}}
   }
   S.obs=S.obs.filter(o=>o.x+o.w>-90);
@@ -517,7 +521,8 @@ function drawPelican(L,gy){
     if(F>=3){ln(8,-21,10,-24,bk);R(-8,-20,6,2,P.o3);}
     R(-15,by-3,3,3,bw);if(F>=3)R(-17,by-4,2,2,bw);
     ell(-4,by,9+look.chonk,7-1.5*d,bw);
-    if(F>=3){ell(-4,by+3,7,3-d,P.w2);const f=air?Math.round(Math.sin(t*30)*2)-2:0;ell(-6,by-1+f,5,3,P.w2);R(-12,by+f,2,2,P.w2);}
+    if(F>=3){ell(-4,by+3,7,3-d,P.w2);const f=p.glide?Math.round(Math.sin(t*36)*4)-3:air?-2:0;ell(-6,by-1+f,p.glide?7:5,3,P.w2);R(-12,by+f,2,2,P.w2);}
+    else if(p.glide){const f=Math.sin(t*36)>0?-8:-2;R(-10,by+f,8,2,P.w2);}
     if(D3){g.globalAlpha=0.55;for(let i=0;i<4;i++)R(-1+i*2,by+i,7-i*2,2,P.o2);g.globalAlpha=0.9;for(let i=0;i<3;i++)R(-11+i,by-6+i,5-i,1,P.hl);g.globalAlpha=1;}
     ln(1,by-4,hx-1,hy+2,bw,Q>1?2:3);disc(hx,hy,4,bw);
     if(D3){g.globalAlpha=0.5;R(hx,hy+1,4,3,P.o2);g.globalAlpha=0.9;R(hx-2,hy-3,2,1,P.hl);g.globalAlpha=1;}
@@ -543,7 +548,7 @@ function drawObs(o,gy){
   const P=pal,w=Math.round(o.w/2),top=-gy,k=o.kind,hz=P.red,ol=Q<4;
   setO(o.x/2,gy);
   if(k==='captcha'){ // one big checkbox; it gets ticked once you are over it
-    if(ol)R(-1,-20,21,20,hz);
+    if(ol)R(-2,-21,23,21,hz);
     if(D3)ext(0,-19,19,19,P.hl,P.o2);
     R(0,-19,19,19,P.paper);
     if(Q<4){R(0,-19,19,1,P.hl);R(3,-16,12,12,P.o3);R(5,-14,8,8,o.passed?P.grn:P.paper);
@@ -553,7 +558,7 @@ function drawObs(o,gy){
   }else if(k==='pol'){ // a senator at a podium, with a "no AI" sign on it
     if(Q>=4){R(0,-20,24,20,P.ink);R(4,-44,16,24,P.ink);R(8,-40,8,4,P.hl);R(8,-16,8,8,P.hl);}
     else{const suit=o.v?P.pur:P.o3,skin=P.pouch;
-      R(-2,-22,26,22,hz);R(3,-33,16,12,hz);R(4,-44,14,12,hz);R(-1,-40,5,12,hz);
+      R(-3,-23,28,23,hz);R(2,-34,18,13,hz);R(3,-45,16,13,hz);R(-2,-41,6,13,hz);
       R(4,-32,14,12,suit);R(9,-32,4,5,P.paper);R(10,-30,2,5,o.v?P.gold:P.red);
       ln(5,-29,1,-36,suit,3);R(0,-39,3,3,skin);
       R(6,-42,10,10,skin);
@@ -566,11 +571,11 @@ function drawObs(o,gy){
   }else if(k==='clips'){ // three separate paperclips, two on the ground and one on top
     for(const c of [[1,-8],[21,-8],[11,-15]]){const x0=c[0],y0=c[1];
       if(Q>=4){R(x0>10&&x0<20?12:x0>20?20:0,y0<-10?-16:-8,16,8,P.ink);continue;}
-      R(x0,y0-1,16,9,hz);R(x0-1,y0,18,7,hz);R(x0+1,y0,14,7,P.metal);R(x0,y0+1,16,5,P.metal);R(x0+2,y0+1,12,5,P.sky[P.sky.length-1]);R(x0+1,y0+2,14,3,P.sky[P.sky.length-1]);
+      R(x0-1,y0-2,18,11,hz);R(x0-2,y0-1,20,9,hz);R(x0+1,y0,14,7,P.metal);R(x0,y0+1,16,5,P.metal);R(x0+2,y0+1,12,5,P.sky[P.sky.length-1]);R(x0+1,y0+2,14,3,P.sky[P.sky.length-1]);
       R(x0+4,y0+2,10,3,P.metal);R(x0+5,y0+3,8,1,P.sky[P.sky.length-1]);
       if(Q<2)R(x0+1,y0,13,1,P.hl);}
   }else if(k==='rack'){ // a row of GPU racks hanging from above
-    if(ol)R(-1,top,w+2,-25-top,hz);
+    if(ol)R(-2,top,w+4,-24-top,hz);
     if(D3)for(let j=1;j<=3;j++)R(w-1+j,top,1,-26-top-j,P.o2);
     R(0,top,w,-26-top,Q>=4?P.ink:P.o3);
     for(let xx=0;xx<w;xx+=18){
@@ -583,11 +588,11 @@ function drawObs(o,gy){
     if(Q<4)R(0,-28,w,2,hz);
   }else if(k==='eu'){ // the flag: blue with a ring of gold stars
     if(Q>=4){R(0,-44,32,20,P.ink);R(12,-40,8,12,P.hl);}
-    else{R(-1,-43,34,20,hz);R(0,-42,32,18,P.blu);if(Q<2)R(0,-42,32,1,P.hl);
+    else{R(-2,-44,36,22,hz);R(0,-42,32,18,P.blu);if(Q<2)R(0,-42,32,1,P.hl);
       const n=Q>1?8:12;for(let i=0;i<n;i++){const an=i*PI*2/n;R(16+Math.cos(an)*6.5-Q/2,-33+Math.sin(an)*6.5-Q/2,Q>1?2:2,Q>1?2:2,P.gold);}}
   }else{ // stochastic parrot: green once there is colour; red outline, red speed streaks and a blinking "!" mark it as a threat
     const yb=-o.y0/2+Math.sin(S.t*7+o.seed),fl=Math.sin(S.t*22+o.seed)>0,bc=Q>=4?P.ink:P.grn,wy=yb-(fl?15:5),sc=Q>=4?P.ink:hz;
-    if(ol){R(0,yb-13,8,8,hz);R(4,yb-11,13,9,hz);R(15,yb-11,9,5,hz);R(-5,yb-11,6,6,hz);R(7,wy-1,9,6,hz);}
+    if(ol){R(-1,yb-14,10,10,hz);R(3,yb-12,15,11,hz);R(14,yb-12,11,7,hz);R(-6,yb-12,8,8,hz);R(6,wy-2,11,8,hz);}
     R(16,yb-10,7,3,bc);R(5,yb-10,11,7,bc);R(1,yb-12,6,6,bc);R(-4,yb-10,5,2,P.gold);R(-3,yb-7,4,1,P.gold);
     if(Q<4){R(20,yb-10,3,3,P.red);R(2,yb-11,2,2,P.red);R(1,yb-12,3,1,P.ink);R(8,yb-5,6,1,P.gold);}
     R(8,wy,7,4,Q>=4?P.w2:P.g3);
@@ -646,7 +651,7 @@ function drawWorld(si,L){
 
 /* ---------- full-resolution styles: terminal, HD, AI-generated, vector, behind the render ---------- */
 const HT=210,TF='13px ui-monospace,Menlo,Consolas,"Courier New",monospace',hiKeys=[];
-let X=ctx,VM=0,HZ=false,handX=-1,handY=0;
+let X=ctx,VM=0,HZ=false,HZW=5,handX=-1,handY=0;
 const NAMES={captcha:'captcha.exe',pol:'senator.moratorium',clips:'paperclips[inf]',rack:'gpu.cluster',eu:'eu_ai_act.pdf',parrotL:'stochastic.parrot',parrotM:'stochastic.parrot',parrotH:'stochastic.parrot'};
 const VAL={spag:'benchmark()',nvidia:'compute()',scale:'label()'};
 function tx(s,x,y,col){X.fillStyle=col;x=Math.round(x/8)*8;for(let i=0;i<s.length;i++){const ch=s[i];if(ch!==' ')X.fillText(ch,x+i*8+4,y);}}
@@ -724,9 +729,9 @@ function buildHi(si){
 function tileHi(c,off,y,h,snap){off=((off%1024)+1024)%1024;if(snap)off=Math.round(off/8)*8;X.drawImage(c,-off,y,1024,h);if(1024-off<W)X.drawImage(c,1024-off,y,1024,h);}
 function vf(key,y0,y1){const c=pal[key]||key;
   if(VM===3){X.fillStyle='rgba(0,10,16,.78)';X.fill();X.strokeStyle=HZ?pal.red:c;X.lineWidth=1.5;X.stroke();}
-  else if(VM===2){X.fillStyle=c;X.fill();X.strokeStyle=HZ?pal.red:pal.ink;X.lineWidth=HZ?3.5:2.5;X.stroke();}
+  else if(VM===2){X.fillStyle=c;X.fill();X.strokeStyle=HZ?pal.red:pal.ink;X.lineWidth=HZ?HZW+0.5:2.5;X.stroke();}
   else{const gr=X.createLinearGradient(0,y0,0,y1+0.01);gr.addColorStop(0,lite(c));gr.addColorStop(1,dark(c));X.fillStyle=gr;X.fill();
-    if(HZ){X.strokeStyle=pal.red;X.lineWidth=2.5;X.stroke();}
+    if(HZ){X.strokeStyle=pal.red;X.lineWidth=HZW;X.stroke();}
     else if(VM===1){const a=X.globalAlpha;X.strokeStyle=pal.hl;X.globalAlpha=a*0.45;X.lineWidth=2.5;X.stroke();X.globalAlpha=a;}}}
 function vs(key,w){const c=pal[key]||key;
   if(VM===3){X.strokeStyle=c;X.lineWidth=1.5;X.stroke();}
@@ -762,7 +767,7 @@ function pelV(L){
   vP([-22,by-6,-40,by-14,-36,by-2,-22,by+5]);vf(bw,by-14,by+5);
   vE(-8,by,18+2*look.chonk,14-3*d);vf(bw,by-14,by+14);
   if(vm<2){X.globalAlpha=0.5;X.strokeStyle=P.w2;X.lineWidth=1;X.beginPath();for(let i=0;i<4;i++){X.moveTo(-18+i*6,by+4);X.quadraticCurveTo(-15+i*6,by+8,-12+i*6,by+4);}X.stroke();X.globalAlpha=1;}
-  {const f=air?Math.sin(t*30)*4-4:0;vE(-11,by+1+f,11,7-d);vf('w2',by-6+f,by+8+f);}
+  {const f=p.glide?Math.sin(t*36)*9-7:air?-3:0;vE(-11,by+1+f,p.glide?15:11,7-d);vf('w2',by-6+f,by+8+f);}
   X.beginPath();X.moveTo(2,by-8);X.quadraticCurveTo(hx-9,(by+hy)/2-4,hx-2,hy+5);vs(bw,6);
   vE(hx,hy,8,8);vf(bw,hy-8,hy+8);
   X.beginPath();X.moveTo(hx+6,hy+1);X.lineTo(hx+36+bl,hy+2);X.quadraticCurveTo(hx+22,hy+14,hx+8,hy+7);X.closePath();vf('pouch',hy,hy+12);
@@ -804,6 +809,7 @@ function obsV(o){
     vP([x+2,gy,x+32,gy,x+34,gy-33,x,gy-33]);vf('o2',gy-33,gy);
     vR(x+7,gy-56,20,25,5);vf(suit,gy-56,gy-31);
     vE(x+17,gy-63,8,8.5);vf('pouch',gy-72,gy-54);HZ=false;
+    if(vm<3){X.strokeStyle=P.red;X.lineWidth=9;X.beginPath();X.moveTo(x+9,gy-50);X.lineTo(x+3,gy-58);X.lineTo(x+3,gy-68);X.stroke();}
     vL([x+9,gy-50,x+3,gy-58,x+3,gy-66],suit,4);X.fillStyle=P.pouch;vE(x+3,gy-68,2.4,2.4);X.fill();
     X.fillStyle=P.paper;vP([x+14,gy-56,x+20,gy-56,x+17,gy-46]);X.fill();X.fillStyle=o.v?P.gold:P.red;X.fillRect(x+16,gy-54,2,7);
     if(o.v){X.fillStyle=P.gold;X.beginPath();X.ellipse(x+17,gy-65,9.5,8,0,PI,0);X.closePath();X.fill();X.fillRect(x+7.5,gy-66,3.5,11);X.fillRect(x+23,gy-66,3.5,11);}
@@ -837,6 +843,7 @@ function obsV(o){
     X.font='700 10px system-ui,sans-serif';X.textAlign='center';X.fillText('EU',cx,cy+3.5);
   }else{const yb=gy-o.y0+Math.sin(t*7+o.seed)*2,fl=Math.sin(t*22+o.seed)>0;
     // red speed streaks behind it and a blinking warning sign above: it is coming at you
+    HZW=3; // a thinner outline here, so the small body stays green
     X.strokeStyle=P.red;X.lineWidth=2.5;X.globalAlpha=0.8;X.beginPath();for(const s2 of [[-19,16],[-12,22],[-5,12]]){X.moveTo(x+50,yb+s2[0]);X.lineTo(x+50+s2[1],yb+s2[0]);}X.stroke();X.globalAlpha=1;
     vP([x+30,yb-17,x+46,yb-22,x+44,yb-9,x+30,yb-9]);vf('grn',yb-22,yb-9);
     vE(x+22,yb-13,13,8);vf('grn',yb-21,yb-5);vE(x+8,yb-18,7,7);vf('grn',yb-25,yb-11);
@@ -846,7 +853,7 @@ function obsV(o){
     X.fillStyle=P.red;vE(x+7,yb-20,2.4,2.4);X.fill();vL([x+3,yb-25,x+11,yb-21],'ink',2);
     if(Math.floor(t*6+o.seed)%2){const wy=yb-(fl?48:40),wx=x+21;vP([wx,wy-13,wx+10,wy+4,wx-10,wy+4]);X.fillStyle=P.red;X.fill();
       X.fillStyle=vm===3?'#000':'#ffffff';X.fillRect(wx-1.2,wy-7,2.4,6);X.fillRect(wx-1.2,wy,2.4,2.4);}}
-  X.restore();HZ=false;
+  X.restore();HZ=false;HZW=5;
   if(vm===3){const top=Math.max(4,gy-o.y0-o.h);X.setLineDash([4,4]);X.strokeStyle=P.red;X.lineWidth=1;X.strokeRect(x+3,top,w-6,gy-o.y0-top);X.setLineDash([]);
     X.font='9px ui-monospace,Menlo,monospace';X.textAlign='left';X.fillStyle=P.red;X.fillText(NAMES[k],x+3,o.h>200?gy-o.y0+12:top-5);}
 }
