@@ -40,6 +40,8 @@ insert into public.lab_domains (domain, lab) values
   ('thinkingmachines.ai','tml'),
   ('ssi.inc','ssi'),
   ('scale.com','scale'),
+  ('cognition.ai','cog'),
+  ('cognition-labs.com','cog'),
   ('huggingface.co','hf'),
   ('perplexity.ai','pplx'),
   ('deepseek.com','deep'),
