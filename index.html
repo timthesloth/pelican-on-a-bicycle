@@ -1023,7 +1023,9 @@ function touchHint(kind,cx,cy,a,u,time){
   ctx.globalAlpha=a*0.8;ctx.fillStyle='#f1ead8';ctx.font=u*1.8+'px '+FONT;ctx.fillText(dk?'SWIPE DOWN + HOLD':'TAP ANYWHERE',cx,cy-u*5.4);
   ctx.globalAlpha=1;}
 /* Title logo, drawn once in the game's own dusk palette: 1-bit word masks, gradient fills, chunky ink outline */
-let logo=null;
+let logo=null,logoImg=null;
+/* The title art is logo.png; the code-drawn logo below is only the fallback if that file cannot be loaded */
+{const im=new Image();im.onload=()=>{logoImg=im;};im.src='logo.png';}
 function buildLogo(){try{
   const Wd=404,Hd=114,c=mk(Wd,Hd),k=c.getContext('2d'),INK='#0c1118';
   const word=(str,px,skew,sp)=>{
@@ -1106,8 +1108,8 @@ function render(time){
     ctx.fillStyle='rgba(5,8,14,.42)';ctx.fillRect(0,0,W,VH);
     const cy=VH/2-70;
     const sb=BTN.start();
-    if(logo){const ar=logo.height/logo.width,lw=Math.min(W-48,(sb.y-(chal?64:46))/ar,560),lh=lw*ar;
-      ctx.drawImage(logo,Math.round(W/2-lw/2),Math.round((sb.y-(chal?30:12)-lh)/2+6),Math.round(lw),Math.round(lh));}
+    const lg=logoImg||logo;if(lg){const ar=lg.height/lg.width,lw=Math.min(W-48,(sb.y-(chal?64:46))/ar,logoImg?410:560),lh=lw*ar;
+      ctx.drawImage(lg,Math.round(W/2-lw/2),Math.round((sb.y-(chal?30:12)-lh)/2+6),Math.round(lw),Math.round(lh));}
     else{fitTxt('PELICAN ON A BICYCLE',W/2,cy,40,'#f1ead8',W-60,true);txt('B E N C H M A X X E D',W/2,cy+26,14,'#f2d16b');}
     if(chal)fitTxt(chal.name+' SCORED '+fmt(chal.score)+'. BEAT IT.',W/2,sb.y-16,12,'#ff8a70',W-40,true);
     const pu=blink?0:2;ctx.fillStyle='rgba(5,8,14,.8)';ctx.fillRect(sb.x+4,sb.y+4,sb.w,sb.h);
@@ -1317,7 +1319,7 @@ function makeCard(){
   const t=(str,y,size,fill,bold,maxW)=>{k.font=(bold?'700 ':'')+size+'px '+FONT;const w=k.measureText(str).width;
     if(maxW&&w>maxW){size=Math.floor(size*maxW/w);k.font=(bold?'700 ':'')+size+'px '+FONT;}k.textAlign='left';
     k.fillStyle='rgba(0,0,0,.6)';k.fillText(str,54,y+4);k.fillStyle=fill;k.fillText(str,50,y);};
-  if(logo)k.drawImage(logo,30,22,480,Math.round(480*logo.height/logo.width));
+  const lg=logoImg||logo;if(lg){const lw=logoImg?320:480;k.drawImage(lg,logoImg?40:30,logoImg?12:22,lw,Math.round(lw*lg.height/lg.width));}
   else{t('PELICAN ON A BICYCLE',84,36,'#f1ead8',true,540);t('B E N C H M A X X E D',122,20,'#f2d16b');}
   t(fmt(run.score),330,150,'#f1ead8',true,540);
   t('REACHED '+run.era+'  ·  L'+run.level,392,28,'#f2d16b',false,540);
