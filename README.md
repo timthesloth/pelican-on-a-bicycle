@@ -40,6 +40,20 @@ Without this step the game still works; the leaderboard just says it is not swit
 const CFG={shareUrl:'',supabaseUrl:'https://YOUR-PROJECT.supabase.co',supabaseKey:'YOUR-PUBLISHABLE-KEY'};
 ```
 
+### Lab verification
+
+Players can verify a work email to ride for their lab. The game emails them a one-time code (Supabase Auth); once verified, the server reads the address's domain, tags their score with the lab, and the lab board adds up each lab's members. The bike takes the lab's colours.
+
+Extra setup for this, in the Supabase dashboard:
+
+1. **Authentication > URL Configuration**: set Site URL to `https://pelicanonabicycle.com/`.
+2. **Authentication > Emails > Magic Link template**: add `{{ .Token }}` to the body so the email shows the 6-digit code as well as the link.
+3. **Authentication > Emails > SMTP**: Supabase's built-in sender only allows a handful of emails an hour. For real traffic, connect an email service (Resend, Postmark, SES) here.
+
+Where the addresses go: they are stored only in Supabase's own `auth.users` table, which the public key cannot read. You see them under **Authentication > Users**. The `scores` table never holds an address, only the lab key.
+
+The domain-to-lab list lives in two places that must match: `LABS` in `index.html` (for the bike colours) and the `lab_domains` table created by `supabase.sql` (the one that counts).
+
 Each browser gets a random id and keeps one row: its best score and a tag. Scores are reported by the browser, so a determined person can post a fake one; delete rows from the `scores` table in Supabase to moderate.
 
 ## Sharing
