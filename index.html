@@ -201,18 +201,21 @@ const sfx={
 };
 
 /* ---------- gameplay ---------- */
-const mult=()=>1+Math.min(4,Math.floor(S.combo/4));
+/* The multiplier is a meter from x1 to x(1+mx): every pickup, flip and close call fills it, and it drains over time.
+   It multiplies the distance points, so keeping it full is what makes a level go by faster. */
+const mult=()=>1+TUNE.mx*Math.pow(S.combo,TUNE.pw);
 function pop(text,x,y,key,size){S.pops.push({text,x,y,key:key||'gold',size:size||10,t:0});}
 function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1)*(spd||220);
   S.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-80,t:0,life:rnd(0.3,0.7),key});}}
-function addScore(n,x,y,label,key){const v=n*mult();S.score+=v;pop((label?label+' ':'')+'+'+v,x,y,key,label?12:10);}
-function bumpCombo(){S.combo++;S.comboT=2.6;}
+/* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
+function addScore(n,x,y,label,key,heat){const v=Math.max(5,Math.round(n*TUNE.bon*S.v/400/5)*5);S.score+=v;S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);pop((label?label+' ':'')+'+'+v,x,y,key,label?12:10);}
+function bumpCombo(){}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={r0:85,r1:23,secs:50,sp:80,ga:0.085,gb:0.06};
+const TUNE={secs:100,bon:0.1,mx:3,pw:3,hp:0.7,hf:0.2,hc:0.05,dec:0.14,wide:0.4,sp:80,ga:0.085,gb:0.06};
 const levelSpeed=L=>Math.min(1700,400+TUNE.sp*(L-1));
-/* Levels advance on score. Each level needs about `secs` seconds of clean play that takes the pickups on the way but does no tricks;
-   r0 + r1*(level-1) is that play's points-per-second, measured with the autopilot. Constant tricks roughly halve the time. */
-const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+Math.round(TUNE.secs*(TUNE.r0+TUNE.r1*(k-0.5))/50)*50);}mkThr();
+/* Levels advance on score. A level needs `secs` seconds of unmultiplied distance points. Measured with the autopilot: surviving
+   with no flips and only the pickups you run into takes about 90 s a level; every pickup plus constant flips takes about 30 s. */
+const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+Math.round(TUNE.secs*0.03*levelSpeed(k+0.5)/10)*10);}mkThr();
 const thr=L=>THR[Math.min(L,THR.length-1)];
 const prog=()=>clamp((S.score-thr(S.level))/(thr(S.level+1)-thr(S.level)),0,1);
 function banner(a,b,c){S.banner={a,b,c:c||'',t:0};}
@@ -238,27 +241,25 @@ function spawn(){
   if(o.vx){sx+=(W+70-PX)*o.vx/(sp+o.vx);o.x=sx;}
   if(L>=4&&o.y0<40&&!o.vx&&Math.random()<0.15)o.fake=true;
   S.obs.push(o);
-  const gT=Math.max(0.5,1.2-TUNE.ga*(L-1))+rnd(Math.max(0.15,0.7-TUNE.gb*(L-1))),gap=gT*sp+70;
+  let gT=Math.max(0.5,1.2-TUNE.ga*(L-1))+rnd(Math.max(0.15,0.7-TUNE.gb*(L-1)));
+  if(Math.random()<TUNE.wide)gT=Math.max(gT,1.15+rnd(0.3)); // a breather: room for a flip or a pickup at any level
+  const gap=gT*sp+70;
   S.nextObs=S.dist+(sx-(W+70))+o.w+gap;
-  if(!o.vx){
-    if(o.y0<40){if(Math.random()<0.6){const dx=0.16*sp,cx=o.x+o.w/2;
-        S.picks.push(mkPick('token',cx-dx,86),mkPick('token',cx,120),mkPick('token',cx+dx,86));}}
-    else if(Math.random()<0.55){const n=Math.floor(o.w/46)+1;
-      for(let i=0;i<n;i++)S.picks.push(mkPick('token',o.x+o.w/2+(i-(n-1)/2)*40,20));}
+  if(!o.vx){ // a fish over a low obstacle rewards a full jump; one under a hanging obstacle rewards staying down
+    if(o.y0<40){if(Math.random()<0.3)S.picks.push(mkPick('fish',o.x+o.w/2,122));}
+    else if(Math.random()<0.25)S.picks.push(mkPick('fish',o.x+o.w/2,20));
   }
   if(gT>=0.8){const mx=sx+o.w+gap/2,q=Math.random();
-    if(q<0.08)S.picks.push(mkPick('berry',mx,118));
-    else if(q<0.2)S.picks.push(mkPick('spag',mx,114));
-    else if(q<0.4)S.picks.push(mkPick('fish',mx,112));
-    else if(q<0.62)for(let i=-1;i<=1;i++)S.picks.push(mkPick('token',mx+i*38,26));
+    if(q<0.1)S.picks.push(mkPick('berry',mx,118));
+    else if(q<0.25)S.picks.push(mkPick('spag',mx,114));
+    else if(q<0.5)S.picks.push(mkPick('fish',mx,112));
   }
 }
 function collect(k,x,y){
   bumpCombo();
-  if(k.kind==='token'){addScore(25,x,y);sfx.token(S.combo);burst(x,y,4,'gold',120);}
-  else if(k.kind==='fish'){addScore(100,x,y,'FISH','blu');sfx.big();burst(x,y,8,'blu',160);}
-  else if(k.kind==='spag'){addScore(200,x,y,'SPAGHETTI BENCHMARK','pasta');sfx.big();burst(x,y,10,'pasta',180);}
-  else{addScore(300,x,y,"3 R'S!",'red');sfx.big();burst(x,y,12,'red',200);}
+  if(k.kind==='fish'){addScore(100,x,y,'FISH','blu',TUNE.hf);sfx.big();burst(x,y,8,'blu',160);}
+  else if(k.kind==='spag'){addScore(200,x,y,'SPAGHETTI BENCHMARK','pasta',TUNE.hf*2);sfx.big();burst(x,y,10,'pasta',180);}
+  else{addScore(300,x,y,"3 R'S!",'red',TUNE.hf*3);sfx.big();burst(x,y,12,'red',200);}
 }
 function startTrick(){const p=S.p;if(p.ground||p.trick>0||S.dead)return;p.trick=0.0001;sfx.jump();}
 function die(o){
@@ -292,6 +293,12 @@ function bot(){
     }else if(o.y0<70){if(S.noise&&o.e===undefined)o.e=S.noise*gauss();if((!p.ground&&!p.trick)||tIn<(S.noise?0.22+o.e:0.09))duck=true;}
     else if(!p.ground&&!p.trick)duck=true;
   }else if(!p.ground&&!p.trick)duck=true;
+  // pickups floating in a gap: hop for them when the next obstacle is far enough off
+  const tO=o?(o.x-front)/(S.v+o.vx):9;
+  if(p.ground&&!jump&&!S.bad&&tO>0.95){let pk=null;for(const k of S.picks)if(k.y>60&&k.x>PX&&(!pk||k.x<pk.x))pk=k;
+    if(pk){const tk=(pk.x-PX)/S.v;if(tk<=0.31&&tk>0.12){jump=true;if(!inp.jump)p.jbuf=0.05;S.botT=pk;}}}
+  else if(!p.ground&&S.botT&&S.botT.got===false&&S.botT.x>PX-16){jump=true;duck=false;
+    if(!S.noise&&!p.trick&&!p.trickN&&p.vy>150&&p.vy<JV-80&&tO>1.25)startTrick();}
   inp.jump=jump;inp.duck=duck;
 }
 
@@ -313,8 +320,8 @@ function update(dt){
     const e=ERAS[Math.min(L,ERAS.length)-1];banner(e.date,e.name,!up?'':b===8?'YOU ARE NOW BEHIND THE RENDER':'GRAPHICS UPGRADE: '+ST[b].n);sfx.level();}
   S.speed+=(levelSpeed(S.level+prog())-S.speed)*Math.min(1,dt*2.5); // speed creeps up through a level, so a level-up is not a sudden jump
   const v=S.speed;S.v=v;S.dist+=v*dt;
-  if(S.comboT>0&&(S.comboT-=dt)<=0)S.combo=0;
-  S.score+=v*dt*0.03*mult();
+  S.combo=Math.max(0,S.combo-dt*TUNE.dec);
+  S.score+=v*dt*0.03*mult(); // distance points, times the meter
   // player
   p.jbuf-=dt;p.pedal+=v*dt/15;
   if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;sfx.jump();
@@ -323,9 +330,9 @@ function update(dt){
     if(!inp.jump&&p.vy>JCUT)p.vy=JCUT;
     p.vy-=G*(inp.duck?3:1)*dt;p.y+=p.vy*dt;
     if(p.trick>0&&(p.trick+=dt/TRICK_T)>=1){p.trick=0;p.trickN++;S.tricks++;S.didTrick=true;bumpCombo();
-      addScore(100*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl');sfx.trick(p.trickN);}
+      addScore(100*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl',p.trickN);sfx.trick(p.trickN);}
     if(p.y<=0){p.y=0;p.ground=true;p.vy=0;sfx.land();
-      if(p.trick>0){p.trick=0;S.combo=0;S.comboT=0;S.shake=0.12;pop('BAIL! COMBO LOST',PX+20,GY-70,'red',12);sfx.bail();}
+      if(p.trick>0){p.trick=0;S.combo=0;S.comboT=0;S.shake=0.12;pop('BAIL! METER LOST',PX+20,GY-70,'red',12);sfx.bail();}
       for(let i=0;i<4;i++)S.parts.push({x:PX+rnd(-20,20),y:GY-2,vx:rnd(-200,60),vy:rnd(-110,-30),t:0,life:0.3,key:'g3'});}
   }
   p.duckAmt+=((inp.duck?1:0)-p.duckAmt)*Math.min(1,dt*28);
@@ -337,11 +344,11 @@ function update(dt){
     if(ox1>px0&&ox0<px1){
       if(o.y0<40)o.minC=Math.min(o.minC,p.y-(o.y0+o.h));
       if(p.y<o.y0+o.h&&p.y+ph>o.y0){
-        if(o.fake){if(!o.g){o.g=true;bumpCombo();addScore(100,PX+30,GY-p.y-80,'GROUNDED','pur');sfx.near();}}
+        if(o.fake){if(!o.g){o.g=true;bumpCombo();addScore(100,PX+30,GY-p.y-80,'GROUNDED','pur',TUNE.hc);sfx.near();}}
         else{die(o);break;}
       }
     }else if(ox1<=px0&&!o.passed){o.passed=true;
-      if(!o.fake&&o.y0<40&&o.minC>=0&&o.minC<14){bumpCombo();addScore(50,PX+20,GY-p.y-84,'CLOSE CALL','hl');sfx.near();}}
+      if(!o.fake&&o.y0<40&&o.minC>=0&&o.minC<14){bumpCombo();addScore(50,PX+20,GY-p.y-84,'CLOSE CALL','hl',TUNE.hc);sfx.near();}}
   }
   S.obs=S.obs.filter(o=>o.x+o.w>-90);
   for(const k of S.picks){
@@ -924,8 +931,8 @@ function drawHUD(time){
   drawBtn(BTN.snd(),'',false,'note');drawBtn(BTN.ai(),'AI',auto);
   if(mode==='title'){drawBtn(BTN.top(),'',false,'cup');return;}
   const s=String(Math.floor(S.score));txt(s,14,34,24,P.hud,'left',true);
-  const m=mult();if(m>1){ctx.font='700 24px '+FONT;txt('x'+m,22+ctx.measureText(s).width,34,14,P.gold,'left',true);}
-  if(S.combo>0){ctx.fillStyle=P.sh;ctx.fillRect(14,42,84,5);ctx.fillStyle=P.gold;ctx.fillRect(15,43,82*clamp(S.comboT/2.6,0,1),3);}
+  const m=mult();if(m>1.05){ctx.font='700 24px '+FONT;txt('x'+m.toFixed(1),22+ctx.measureText(s).width,34,14,P.gold,'left',true);}
+  if(S.combo>0){ctx.fillStyle=P.sh;ctx.fillRect(14,42,84,5);ctx.fillStyle=P.gold;ctx.fillRect(15,43,82*S.combo,3);}
   txt('NEXT ERA '+thr(S.level+1),14,60,9,P.hud,'left');
   if(chal)txt(S.score>chal.score?'BEAT '+chal.name+'!':chal.name+' '+chal.score,14,74,9,P.gold,'left');
   txt('BEST '+best,W-10,48,9,P.hud,'right');
@@ -1233,12 +1240,12 @@ window.__pop=(n,med,spread,cfg)=>{if(cfg){Object.assign(TUNE,cfg);mkThr();}const
   quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();
   const h={};for(const l of lv)h[l]=(h[l]||0)+1;secs.sort((x,y)=>x-y);lv.sort((x,y)=>x-y);
   return {L1:h[1]/n||0,medL:lv[n>>1],p9:lv.filter(l=>l>=9).length/n,p75L:lv[Math.floor(n*0.75)],medS:Math.round(secs[n>>1]),p95S:Math.round(secs[Math.floor(n*0.95)]),hist:h};};
-window.__times=(cfg,maxL,tricks)=>{Object.assign(TUNE,cfg);mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;S.noise=tricks?0:0.001;const out=[];let t=0,l=1;
+window.__times=(cfg,maxL,tricks)=>{Object.assign(TUNE,cfg);mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;S.noise=tricks===true||tricks===2?0:0.001;S.bad=!tricks;const out=[];let t=0,l=1;
   while(t<900&&!S.dead&&l<maxL){update(STEP);t+=STEP;if(S.level>l){l=S.level;out.push(Math.round(S.t));}}quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return out;};
-window.__rate=(L,secs,noTrick)=>{const keep=[TUNE.r0,TUNE.secs];TUNE.r0=1e6;TUNE.secs=1000;mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;if(noTrick)S.noise=0.001;
-  S.level=L;S.score=thr(L)+1;S.speed=levelSpeed(L);const s0=S.score;let t=0;while(t<secs&&!S.dead){update(STEP);t+=STEP;}const r=(S.score-s0)/t,d=S.dead;
-  TUNE.r0=keep[0];TUNE.secs=keep[1];mkThr();quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return d?-1:Math.round(r);};
-window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
+window.__rate=(L,secs,noTrick,bad)=>{const keep=TUNE.secs;TUNE.secs=1e6;mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;if(noTrick)S.noise=0.001;S.bad=bad;
+  S.level=L;S.score=thr(L)+1;S.speed=levelSpeed(L);const s0=S.score,d0=S.dist;let t=0;while(t<secs&&!S.dead){update(STEP);t+=STEP;}const r=(S.score-s0)/((S.dist-d0)*0.03),d=S.dead;
+  TUNE.secs=keep;mkThr();quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return d?-1:+r.toFixed(2);};
+window.__tune=TUNE;window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
 reset();resize();initCaps();
 buildLogo();
 if(document.fonts&&document.fonts.load){document.fonts.load('10px Silkscreen').catch(()=>{});document.fonts.load('700 10px Silkscreen').then(buildLogo,()=>{});}
