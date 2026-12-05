@@ -455,6 +455,10 @@ const GL={'4':[5,5,7,1,1],'2':[7,1,7,4,7],'9':[7,5,7,1,7],'?':[7,1,3,0,2]};
 function glyph(ch,x,y,c,s){const m=GL[ch];for(let r=0;r<5;r++)for(let k=0;k<3;k++)if(m[r]&(4>>k))R(x+k*s,y+r*s,s,s,c);}
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 
+/* Atmospheric perspective: each scenery layer is washed toward the sky colour, the farthest the most, so the scene sits
+   back and the things you jump, duck and grab stand out in front of it */
+const HAZE=[0.62,0.5,0.42];
+function haze(c,col,a){const x=c.getContext('2d');x.save();x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-atop';x.globalAlpha=a;x.fillStyle=col;x.fillRect(0,0,c.width,c.height);x.restore();}
 /* Pixel styles: the scene's sky and parallax layers are drawn once into small canvases, then tiled every frame */
 const cache=[];
 function build(si){
@@ -497,6 +501,7 @@ function build(si){
     for(const [dir,up,len] of SCENE.fr){const c=s.trees===3&&dir>0?p.tree2:p.tree;
       for(let i=0;i<len;i+=q){const y=ty-up*i+i*i*0.08;R(tx+dir*i-(dir<0?u:0),y-1,q>1?q:2,q>1?q:i<len*0.6?3:2,c);}}
     if(q===1){R(tx-3,ty+1,2,2,dk);R(tx+1,ty+2,2,2,dk);}}
+  {const hc=p.sky[n-1];haze(o.far,hc,HAZE[0]);if(o.mid)haze(o.mid,hc,HAZE[1]);haze(o.tr,hc,HAZE[2]);}
   g=keep[0];Q=keep[1];ox=keep[2];oy=keep[3];return o;
 }
 function tile(c,off,y){off=((off%512)+512)%512;off=Math.round(off/Q)*Q;lx.drawImage(c,-off,y);if(512-off<LW)lx.drawImage(c,512-off,y);}
@@ -705,6 +710,7 @@ function buildHi(si){
     const gc=mk(1024*K,60*K),gx=gc.getContext('2d');gx.scale(K,K);gx.font=TF;gx.textAlign='center'; // the boardwalk: a deck of '=' on posts
     for(let c=0;c<128;c++){gx.fillStyle=p.fg;gx.fillText('=',c*8+4,12);gx.fillStyle=p.dim;
       for(let r=1;r<4;r++)if(c%8===2)gx.fillText('|',c*8+4,12+r*15);else if(r===1&&c%2)gx.fillText('-',c*8+4,12+r*15);}
+    haze(o.far,p.sky[0],0.3);haze(o.mid,p.sky[0],0.4);haze(o.tr,p.sky[0],0.5);
     o.gr=gc;return o;}
   const ridge=(x,pks,base)=>{x.beginPath();x.moveTo(-8,HT+8);
     for(let i=-8;i<=1032;i+=4){let h=SCENE.hgt(pks,base,(((i%1024)+1024)%1024)/2)[0]*2;if(vm===1)h+=Math.sin(i*PI/64)*4+Math.sin(i*PI/256+1)*7;x.lineTo(i,HT-h);}
@@ -762,6 +768,7 @@ function buildHi(si){
         else{x.fillStyle='rgba(0,0,0,.85)';x.fill();x.strokeStyle=p.tree;x.lineWidth=1.2;x.stroke();}}
       if(vm<3)for(const [dx,dy] of [[-4,5],[4,6]]){x.beginPath();x.arc(tx+dx,ty+dy,3.5,0,PI*2);x.fillStyle=vm===2?p.trunk:dark(tk);x.fill();if(vm===2){x.strokeStyle=p.ink;x.lineWidth=2;x.stroke();}}}
     o.tr=l[0];}
+  {const k=vm===3?0.2:0;haze(o.far,hor,HAZE[0]+k);haze(o.mid,hor,HAZE[1]+k);haze(o.tr,hor,HAZE[2]+k);}
   if(vm<3){const c=mk(140*K,60*K),x=c.getContext('2d');x.scale(K,K);
     const pf=[[30,36,22],[58,26,24],[88,34,24],[110,40,16],[60,42,26]];
     for(const b of pf){
