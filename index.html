@@ -1293,7 +1293,7 @@ function authCall(path,body,tok){const h={apikey:CFG.supabaseKey,'Content-Type':
   return fetch(CFG.supabaseUrl.replace(/\/+$/,'')+'/auth/v1/'+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
     .then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw {code:'http_'+r.status,msg:j.msg||j.error_description||''};return j;}));}
 function setAuth(a){auth=a;myLab=a?labForEmail(a.email):'';try{if(a)localStorage.setItem('pelicanAuth',JSON.stringify(a));else localStorage.removeItem('pelicanAuth');}catch(e){}
-  look=wearLab(a?look:newLook());renderVerify();}
+  look=wearLab(a?look:newLook());if(myLab)labImg(myLab);renderVerify();}
 function takeSession(j,email){setAuth({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000,email:(j.user&&j.user.email)||email});}
 async function freshToken(){if(!auth)return null;if(Date.now()<auth.exp-60000)return auth.at;
   try{takeSession(await authCall('token?grant_type=refresh_token',{refresh_token:auth.rt}),auth.email);return auth.at;}catch(e){setAuth(null);return null;}}
@@ -1339,11 +1339,14 @@ function loadBoardSB(){
     board=(rows||[]).map((x,i)=>({id:x.me&&uid?uid:'row'+i,name:cleanName(x.name)||'???',score:num(x.score),level:num(x.level),lab:labOf(x.lab)?x.lab:''})).filter(r=>r.score>0);
     boardState='ok';renderBoard();},()=>{if(boardState!=='ok')boardState='err';renderBoard();});
 }
-/* A lab's logo is its website's icon, fetched from Google's favicon service; if that fails the short text tag is shown instead */
-function labMark(el,l,keepText){const dom=l[5][0];if(!dom){if(!keepText)el.textContent=l[2];return;}
-  const im=document.createElement('img');im.alt=l[2];im.title=l[1];im.width=im.height=16;im.loading='lazy';im.referrerPolicy='no-referrer';
+/* Lab logos are small PNGs bundled in labs/ (one per lab key), so they can be drawn on the leaderboard and on the share
+   card; a lab without one shows its short text tag instead */
+const LAB_ICONS=new Set('oai ant goog meta xai msft nvda amzn aapl mist cohr tml scale cog hf pplx deep baba tcnt byte bidu moon zhpu hwei'.split(' ')),labImgs={};
+function labImg(k){if(!LAB_ICONS.has(k))return null;let im=labImgs[k];if(!im){im=labImgs[k]=new Image();im.src='labs/'+k+'.png';}return im;}
+function labMark(el,l,keepText){if(!LAB_ICONS.has(l[0])){if(!keepText)el.textContent=l[2];return;}
+  const im=document.createElement('img');im.alt=l[2];im.title=l[1];im.width=im.height=16;im.loading='lazy';
   im.onerror=()=>{im.remove();if(!keepText)el.textContent=l[2];};
-  im.src='https://www.google.com/s2/favicons?sz=64&domain='+dom;el.insertBefore(im,el.firstChild);}
+  im.src='labs/'+l[0]+'.png';el.insertBefore(im,el.firstChild);}
 function renderBoard(){
   const list=$('board');list.textContent='';
   $('boardMsg').textContent=boardState==='off'?(window.claude&&window.claude.use?'The leaderboard is not available in this view. Open the page on claude.ai while signed in.':'The leaderboard is not switched on yet.')
@@ -1432,6 +1435,7 @@ function runTally(){const r=run,el=$('tally'),big=$('bigscore');el.textContent='
     requestAnimationFrame(tick);};
   requestAnimationFrame(tick);}
 function showOverlay(m){
+  if(myLab)labImg(myLab);
   ovMode=m;const d=m==='dead',rb=$('retry');
   $('hero').style.display=d?'block':'none';if(!d){$('tally').textContent='';$('rankLine').textContent='';}
   for(const id of ['bCopy','bX','bBoard'])$(id).style.display=d?'':'none';
@@ -1468,13 +1472,12 @@ function makeCard(){
   t('REACHED '+run.era+'  ·  L'+run.level,392,28,'#f2d16b',false,540);
   t((run.ai?'AI AUTOPILOT':myName||'')+(run.look?(run.ai||myName?'  ·  ':'')+run.look.name:''),436,24,'#f1ead8',false,540);
   const lab=!run.ai&&auth?labOf(myLab):null; // a verified lab member's card carries the lab's badge in its colours
-  if(lab){const nm=lab[1],dk=/^#(1|2|3|0)/.test(lab[3]),fg=dk?'#ffffff':'#10151f',mark=lab[0]==='scale';k.font='700 22px '+FONT;
-    const tw=k.measureText(nm).width,bw=tw+30+(mark?34:26),bx=50,by=452,bh=40;
+  if(lab){const nm=lab[1],dk=/^#(1|2|3|0)/.test(lab[3]),fg=dk?'#ffffff':'#10151f',im=labImg(lab[0]),ok=im&&im.complete&&im.naturalWidth>0;k.font='700 22px '+FONT;
+    const tw=k.measureText(nm).width,bw=tw+30+(ok?40:26),bx=50,by=452,bh=44;
     k.fillStyle='rgba(0,0,0,.6)';k.fillRect(bx+4,by+4,bw,bh);k.fillStyle=lab[3];k.fillRect(bx,by,bw,bh);k.fillStyle=lab[4];k.fillRect(bx,by+bh-5,bw,5);
-    k.fillStyle=fg;
-    if(mark){k.beginPath();k.moveTo(bx+12,by+8);k.lineTo(bx+34,by+8);k.lineTo(bx+34,by+30);k.closePath();k.fill();k.beginPath();k.moveTo(bx+12,by+19);k.lineTo(bx+22,by+29);k.lineTo(bx+12,by+29);k.closePath();k.fill();}
-    else{k.beginPath();k.moveTo(bx+11,by+19);k.lineTo(bx+17,by+25);k.lineTo(bx+27,by+11);k.lineWidth=4;k.strokeStyle=fg;k.stroke();}
-    k.textAlign='left';k.fillText(nm,bx+(mark?46:38),by+28);}
+    if(ok){k.fillStyle='#ffffff';k.fillRect(bx+6,by+4,34,34);k.imageSmoothingEnabled=true;k.drawImage(im,bx+7,by+5,32,32);k.imageSmoothingEnabled=false;}
+    else{k.beginPath();k.moveTo(bx+11,by+20);k.lineTo(bx+17,by+26);k.lineTo(bx+27,by+12);k.lineWidth=4;k.strokeStyle=fg;k.stroke();}
+    k.fillStyle=fg;k.textAlign='left';k.fillText(nm,bx+(ok?52:38),by+29);}
   t(run.quip,lab?532:500,22,'#ff8a70',false,540);t(SHARE_URL.replace(/^https?:\/\//,'').replace(/\/$/,''),582,30,'#f2d16b',true,540);
   const b=atob(c.toDataURL('image/png').split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;
 }

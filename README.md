@@ -60,3 +60,8 @@ Each browser gets a random id and keeps one row: its best score and a tag. Score
 
 - The share button opens the phone's share sheet with the score card image where the browser supports it, and copies the text otherwise.
 - Shared links carry a challenge (`?c=<score>-<tag>`), so whoever opens one sees the score to beat.
+
+
+## Lab logos
+
+Each lab's logo is a 64-pixel PNG in `labs/`, named by the lab's key in `LABS` (for example `labs/oai.png`). They were taken from each lab's website icon. To add or replace one, drop a PNG in that folder and add the key to `LAB_ICONS` in `index.html`; a lab without a file shows its short text tag.
