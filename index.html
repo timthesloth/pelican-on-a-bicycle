@@ -208,10 +208,11 @@ function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1
 function addScore(n,x,y,label,key){const v=n*mult();S.score+=v;pop((label?label+' ':'')+'+'+v,x,y,key,label?12:10);}
 function bumpCombo(){S.combo++;S.comboT=2.6;}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={t0:1500,ti:1000,sp:55,ga:0.06,gb:0.05};
+const TUNE={r0:85,r1:23,secs:50,sp:80,ga:0.085,gb:0.06};
 const levelSpeed=L=>Math.min(1700,400+TUNE.sp*(L-1));
-/* Levels advance on score, Tetris-style: the first needs t0 points and each later one ti more than the last */
-const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+TUNE.t0+TUNE.ti*(k-1));}mkThr();
+/* Levels advance on score. Each level needs about `secs` seconds of clean play that takes the pickups on the way but does no tricks;
+   r0 + r1*(level-1) is that play's points-per-second, measured with the autopilot. Constant tricks roughly halve the time. */
+const THR=[0,0];function mkThr(){THR.length=2;for(let k=1;k<400;k++)THR.push(THR[k]+Math.round(TUNE.secs*(TUNE.r0+TUNE.r1*(k-0.5))/50)*50);}mkThr();
 const thr=L=>THR[Math.min(L,THR.length-1)];
 const prog=()=>clamp((S.score-thr(S.level))/(thr(S.level+1)-thr(S.level)),0,1);
 function banner(a,b,c){S.banner={a,b,c:c||'',t:0};}
@@ -227,7 +228,7 @@ function makeObs(kind,x){
 }
 const mkPick=(kind,x,y)=>({kind,x,y,seed:rnd(10),got:false});
 function spawn(){
-  const L=S.level,sp=levelSpeed(L+(prog()>0.8?1:0));
+  const L=S.level,sp=levelSpeed(L+prog());
   const pool=[['captcha',3],['clips',2]];
   if(S.t>6)pool.push(['beam',3],['parrotM',2]);
   if(L>=3)pool.push(['gpu',3],['sign',2],['parrotL',1.5],['parrotH',1.2]);
@@ -285,8 +286,8 @@ function bot(){
       if(S.noise&&o.e===undefined)o.e=S.noise*gauss();
       if(p.ground){if(tIn<=lead+(o.e||0)){jump=true;if(!inp.jump)p.jbuf=0.05;S.botT=o;}}
       else if(S.botT===o){jump=true;
-        const room=(o2?o2.x-o.x-o.w:W+70-o.x)/S.v;
-        if(!S.noise&&!p.trick&&!p.trickN&&p.vy>150&&p.vy<JV-80&&room>0.8)startTrick();}
+        const room=(o2?o2.x-o.x-o.w:W+70-o.x)/(S.v+(o2?o2.vx:0));
+        if(!S.noise&&!p.trick&&!p.trickN&&p.vy>150&&p.vy<JV-80&&room>1.0)startTrick();}
       else if(!p.trick)duck=true;
     }else if(o.y0<70){if(S.noise&&o.e===undefined)o.e=S.noise*gauss();if((!p.ground&&!p.trick)||tIn<(S.noise?0.22+o.e:0.09))duck=true;}
     else if(!p.ground&&!p.trick)duck=true;
@@ -310,7 +311,7 @@ function update(dt){
   if(L>S.level){const a=styleOf(S.level),b=styleOf(L),up=a!==b;S.level=L;S.flash=up?0.3:0.2;
     if(up)S.tear=b===8?0.8:0.3;
     const e=ERAS[Math.min(L,ERAS.length)-1];banner(e.date,e.name,!up?'':b===8?'YOU ARE NOW BEHIND THE RENDER':'GRAPHICS UPGRADE: '+ST[b].n);sfx.level();}
-  S.speed+=(levelSpeed(S.level)-S.speed)*Math.min(1,dt*2.5);
+  S.speed+=(levelSpeed(S.level+prog())-S.speed)*Math.min(1,dt*2.5); // speed creeps up through a level, so a level-up is not a sudden jump
   const v=S.speed;S.v=v;S.dist+=v*dt;
   if(S.comboT>0&&(S.comboT-=dt)<=0)S.combo=0;
   S.score+=v*dt*0.03*mult();
@@ -1232,8 +1233,11 @@ window.__pop=(n,med,spread,cfg)=>{if(cfg){Object.assign(TUNE,cfg);mkThr();}const
   quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();
   const h={};for(const l of lv)h[l]=(h[l]||0)+1;secs.sort((x,y)=>x-y);lv.sort((x,y)=>x-y);
   return {L1:h[1]/n||0,medL:lv[n>>1],p9:lv.filter(l=>l>=9).length/n,p75L:lv[Math.floor(n*0.75)],medS:Math.round(secs[n>>1]),p95S:Math.round(secs[Math.floor(n*0.95)]),hist:h};};
-window.__times=(cfg,maxL)=>{Object.assign(TUNE,cfg);mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;S.noise=0.001;const out=[];let t=0,l=1;
+window.__times=(cfg,maxL,tricks)=>{Object.assign(TUNE,cfg);mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;S.noise=tricks?0:0.001;const out=[];let t=0,l=1;
   while(t<900&&!S.dead&&l<maxL){update(STEP);t+=STEP;if(S.level>l){l=S.level;out.push(Math.round(S.t));}}quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return out;};
+window.__rate=(L,secs,noTrick)=>{const keep=[TUNE.r0,TUNE.secs];TUNE.r0=1e6;TUNE.secs=1000;mkThr();const a=auto;quiet=true;reset();mode='play';auto=true;S.aiUsed=true;if(noTrick)S.noise=0.001;
+  S.level=L;S.score=thr(L)+1;S.speed=levelSpeed(L);const s0=S.score;let t=0;while(t<secs&&!S.dead){update(STEP);t+=STEP;}const r=(S.score-s0)/t,d=S.dead;
+  TUNE.r0=keep[0];TUNE.secs=keep[1];mkThr();quiet=false;auto=a;mode='title';run=null;ovDue=false;reset();return d?-1:Math.round(r);};
 window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
 reset();resize();initCaps();
 buildLogo();
