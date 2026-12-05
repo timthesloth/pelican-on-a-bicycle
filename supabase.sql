@@ -71,13 +71,18 @@ drop function if exists public.top_scores(text);
 drop function if exists public.submit_score(text, text, integer, integer, real);
 drop function if exists public.submit_score(text, text, integer, integer, real, text);
 
--- Individual board: the 25 best players
+-- Individual board: the 25 best players, each shown once with their top score
 create or replace function public.top_scores(p_id text default '')
 returns table(name text, lab text, score integer, level integer, me boolean)
 language sql stable security definer set search_path = public as $$
-  select s.name, s.lab, s.score, s.level, s.id = coalesce(auth.uid()::text, p_id)
-  from public.scores s
-  order by s.score desc, s.updated_at asc
+  -- one line per player: an account or browser already has a single row holding its best score, and rows that share a
+  -- tag and a lab (the same player on a second device) are shown once, at their best
+  select t.name, t.lab, t.score, t.level, t.me from (
+    select distinct on (s.name, s.lab) s.name, s.lab, s.score, s.level, s.updated_at,
+      bool_or(s.id = coalesce(auth.uid()::text, p_id)) over (partition by s.name, s.lab) as me
+    from public.scores s
+    order by s.name, s.lab, s.score desc, s.updated_at asc) t
+  order by t.score desc, t.updated_at asc
   limit 25;
 $$;
 
@@ -99,9 +104,19 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   v_id text := coalesce(auth.uid()::text, p_id);
   v_lab text := case when auth.uid() is null then '' else public.lab_for(auth.jwt() ->> 'email') end;
+  v_old public.scores%rowtype;
 begin
+  -- Someone who posted before verifying has a row under their browser id. Once they are signed in, that row is folded
+  -- into their account's row (keeping the better score), so the first score moves to their lab instead of being left behind.
+  if auth.uid() is not null and p_id is not null and p_id <> v_id
+     and not exists (select 1 from auth.users u where u.id::text = p_id) then
+    delete from public.scores where id = p_id returning * into v_old;
+    if found and v_old.score > p_score then
+      p_score := v_old.score; p_level := v_old.level; p_secs := v_old.secs;
+    end if;
+  end if;
   if v_id !~ '^[A-Za-z0-9-]{16,64}$' then raise exception 'bad id'; end if;
-  if p_name !~ '^[A-Z0-9 _.-]{2,10}$' then raise exception 'bad name'; end if;
+  if p_name !~ '^[A-Z0-9 _.-]{2,11}$' then raise exception 'bad name'; end if;
   if p_score < 1 or p_score > 5000000 or p_level < 1 or p_level > 999 then raise exception 'bad score'; end if;
   insert into public.scores as s (id, name, lab, score, level, secs)
   values (v_id, p_name, v_lab, p_score, p_level, p_secs)
@@ -114,7 +129,15 @@ begin
     score = greatest(s.score, excluded.score);
 end $$;
 
+-- Where a score would stand on the individual board
+create or replace function public.score_rank(p_score integer)
+returns integer language sql stable security definer set search_path = public as $$
+  select (count(*) + 1)::integer from public.scores s where s.score > p_score;
+$$;
+
 revoke all on function public.top_scores(text) from public;
+revoke all on function public.score_rank(integer) from public;
+grant execute on function public.score_rank(integer) to anon, authenticated;
 revoke all on function public.lab_scores() from public;
 revoke all on function public.submit_score(text, text, integer, integer, real) from public;
 grant execute on function public.top_scores(text) to anon, authenticated;

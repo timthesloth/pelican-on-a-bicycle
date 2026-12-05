@@ -15,6 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pelicanonabicycle.com/og.png">
 <meta name="theme-color" content="#07090f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%233f78b8'/%3E%3Crect x='2' y='10' width='8' height='4' fill='%23fff1c0'/%3E%3Crect x='3' y='6' width='3' height='5' fill='%23fff1c0'/%3E%3Crect x='3' y='2' width='5' height='5' fill='%23fff1c0'/%3E%3Crect x='8' y='4' width='7' height='2' fill='%23e7a23c'/%3E%3Crect x='8' y='6' width='5' height='2' fill='%23f2c12e'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%230c1118'/%3E%3Crect x='3' y='1' width='5' height='1' fill='%232f7a46'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#07090f;overflow:hidden;touch-action:none;
@@ -46,7 +47,7 @@
   #shareTxt{display:none;width:calc(100% - 28px);box-sizing:border-box;height:64px;margin-top:6px;font:12px system-ui,sans-serif;
     border:2px solid #5a6478;background:#0a0e16;color:#e9dfc6;padding:6px;user-select:text;-webkit-user-select:text}
   #postRow{display:none;gap:8px;justify-content:center;align-items:center;margin:12px 12px 0}
-  #nm{font-family:inherit;font-size:16px;width:150px;height:44px;box-sizing:border-box;border:2px solid #5a6478;border-radius:0;padding:5px 8px;
+  #nm{font-family:inherit;font-size:16px;width:164px;height:44px;box-sizing:border-box;border:2px solid #5a6478;border-radius:0;padding:5px 8px;
     text-transform:uppercase;background:#0a0e16;color:#f1ead8;user-select:text;-webkit-user-select:text;letter-spacing:1px}
   #verify{display:none;margin:10px 12px 0}
   #verify>div{display:none;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -61,6 +62,11 @@
   #vSend{border-color:#f2d16b;color:#f2d16b}
   .tab{flex:1}.tab.on{background:#e9dfc6;border-color:#e9dfc6;color:#10151f}
   #tabs{display:flex;gap:6px;margin:6px 12px 0}
+  #tally{margin:8px 12px 0;font-size:12px;text-align:left;cursor:pointer}#tally:empty{display:none}
+  #tally div{display:flex;gap:8px;padding:3px 8px;opacity:0;transform:translateX(-10px);transition:opacity .16s,transform .16s;border-left:4px solid #5a6478}
+  #tally div.in{opacity:1;transform:none}#tally div:nth-child(odd){background:rgba(255,255,255,.04)}
+  #tally .tn{flex:1}#tally .tc{opacity:.6;min-width:40px;text-align:right}#tally .tp{min-width:70px;text-align:right;color:#f2d16b}
+  #rankLine{font-size:13px;color:#f2d16b;margin:9px 12px 0;letter-spacing:1px;line-height:1.3}#rankLine:empty{display:none}
   #rank{font-size:15px;color:#f2d16b}#rank:empty{display:none}
   #bPost{border-color:#f2d16b;color:#f2d16b}
   #boardWrap{display:none;border-top:1px solid #3a4356;margin-top:10px;padding-top:6px}
@@ -81,7 +87,8 @@
 <div id="ov"><div id="panel">
   <div id="hero"><canvas id="heroC" width="360" height="208"></canvas>
     <div id="eraChip"></div><div id="flag"></div><div id="bigscore"></div></div>
-  <div id="postRow"><input id="nm" maxlength="10" placeholder="YOUR TAG" aria-label="Leaderboard tag" autocomplete="off" autocapitalize="characters" spellcheck="false"><span id="rank"></span><button id="bPost" class="ib" aria-label="Post score" title="Post score"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+  <div id="tally"></div><div id="rankLine" aria-live="polite"></div>
+  <div id="postRow"><input id="nm" maxlength="11" placeholder="YOUR TAG" aria-label="Leaderboard tag" autocomplete="off" autocapitalize="characters" spellcheck="false"><span id="rank"></span><button id="bPost" class="ib" aria-label="Post score" title="Post score"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
   <div id="verify">
     <p id="vLead">VERIFY YOUR WORK EMAIL TO REPRESENT YOUR LAB</p>
     <div id="vS0"></div>
@@ -232,7 +239,7 @@ const inp={jump:false,duck:false};
 try{best=+localStorage.getItem('pelicanBest')||0;muted=localStorage.getItem('pelicanMute')==='1';}catch(e){}
 
 function reset(){
-  S={t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
+  S={stats:{},t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
      nextObs:560,dead:false,deadT:0,shake:0,banner:null,flash:0,aiUsed:false,beatT:0,beatN:0,botT:null,
      tear:0,noise:0,killer:'',newBest:false,quip:'',didTrick:false,tricks:0,
      p:{y:0,vy:0,ground:true,jbuf:0,duckAmt:0,pedal:0,rot:0,x:0,trick:0,trickN:0}};
@@ -275,7 +282,12 @@ function pop(text,x,y,key,size){S.pops.push({text,x,y,key:key||'gold',size:size|
 function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1)*(spd||220);
   S.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-80,t:0,life:rnd(0.3,0.7),key});}}
 /* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
-function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
+/* What a run earned its bonus points from, kept per run for the tally on the finish card: [name, colour] in display order */
+const STAT={'SPAGHETTI BENCHMARK':'SPAGHETTI','COMPUTE! METER MAXED':'NVIDIA COMPUTE','CLEAN DATA! METER LOCKED 8s':'SCALE DATA',BACKFLIP:'FLIPS','DOUBLE FLIP':'FLIPS','TRIPLE FLIP':'FLIPS','MEGA FLIP':'FLIPS'};
+const STATS=[['STRAWBERRIES','#e8604a'],['SPAGHETTI','#e9cf8a'],['NVIDIA COMPUTE','#76b900'],['SCALE DATA','#ffffff'],['FLIPS','#6fb7ff'],['FLIPPED OVER IT','#f2c12e'],['FLIP GRAB','#f2c12e'],['OVER THE PARROT','#6fce6a'],['CLOSE CALL','#b9c2d4']];
+function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;
+  {const sk=label?(STAT[label]||label):'STRAWBERRIES',st=S.stats[sk]||(S.stats[sk]={n:0,p:0});st.n++;st.p+=v;}
+  S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
 const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,fg:300,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
 /* Speed is flat within a level and steps up 12% at each new one, so a level-up is felt */
@@ -340,7 +352,8 @@ function die(o){
     const sc0=Math.floor(S.score);
     if(!S.aiUsed&&sc0>best){best=sc0;S.newBest=true;try{localStorage.setItem('pelicanBest',best);bestRun={score:sc0,level:S.level,secs:+S.t.toFixed(1)};localStorage.setItem('pelicanBestRun',JSON.stringify(bestRun));}catch(e){}}
     run={score:sc0,level:S.level,secs:+S.t.toFixed(1),ai:S.aiUsed,quip:S.quip,newBest:S.newBest,
-      era:ERAS[Math.min(S.level,ERAS.length)-1].date,dist:S.dist,look};ovDue=true;
+      era:ERAS[Math.min(S.level,ERAS.length)-1].date,dist:S.dist,look,
+      stats:STATS.filter(q=>S.stats[q[0]]).map(q=>[q[0],S.stats[q[0]].n,Math.round(S.stats[q[0]].p),q[1]])};ovDue=true;
     mode='dead';}
 }
 
@@ -1242,14 +1255,14 @@ const CFG={shareUrl:'https://pelicanonabicycle.com/',supabaseUrl:'https://ommuzw
 const PUBLIC=CFG.shareUrl||(/^https?:$/.test(location.protocol)&&!/claude|anthropic|localhost|127\.0\.0\.1/.test(location.hostname)?location.origin+location.pathname:'');
 const SHARE_URL=PUBLIC||'https://claude.ai/artifact/VZHrK6kHnxCFSnxD14NKPs';
 /* A shared link can carry a challenge: ?c=<score>-<tag> */
-let chal=null;try{const m=/[?&]c=(\d{1,8})(?:-([A-Za-z0-9_.-]{1,10}))?(?:&|$)/.exec(location.search);
+let chal=null;try{const m=/[?&]c=(\d{1,8})(?:-([A-Za-z0-9_.-]{1,11}))?(?:&|$)/.exec(location.search);
   if(m&&+m[1]>0)chal={score:+m[1],name:(m[2]||'').replace(/_/g,' ').toUpperCase()||'SOMEONE'};}catch(e){}
 const $=id=>document.getElementById(id);
 const ov=$('ov'),nmIn=$('nm');
 let db=null,sb=false,dl=null,uid=null,canWrite=null,board=[],boardState='loading',posting=false,run=null,ovMode='',ovDue=false,myName='';
 let labBoard=[],boardTab='p',vStep=1,bestRun=null;
 try{myName=localStorage.getItem('pelicanName')||'';bestRun=JSON.parse(localStorage.getItem('pelicanBestRun')||'null');}catch(e){}
-const cleanName=s=>String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9 _.-]/g,'').trim().slice(0,10);
+const cleanName=s=>String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9 _.-]/g,'').trim().slice(0,11);
 const num=v=>{v=Number(v);return Number.isFinite(v)&&v>0?Math.floor(v):0;};
 const fmt=n=>n.toLocaleString('en-US');
 
@@ -1358,7 +1371,7 @@ function renderBoard(){
 async function postScore(){
   if(posting||!run||run.ai||!(db||sb)||!uid)return;
   const name=cleanName(nmIn.value),msg=$('status');
-  if(name.length<2){msg.textContent='Pick a tag of 2 to 10 letters or digits.';return;}
+  if(name.length<2){msg.textContent='Pick a tag of 2 to 11 letters or digits.';return;}
   myName=name;nmIn.value=name;try{localStorage.setItem('pelicanName',name);}catch(e){}
   posting=true;$('bPost').disabled=true;msg.textContent='';
   const r=run;let out;
@@ -1397,9 +1410,30 @@ function drawHero(){
   const [c,q]=heroScene(),k=$('heroC').getContext('2d');k.imageSmoothingEnabled=q>1;
   k.drawImage(c,0,(YO+GY+32-208)*q,360*q,208*q,0,0,360,208);
 }
+/* The finish card tallies the run: distance first, then each kind of pickup and bonus slides in while the score counts up,
+   and at the end it says where the run would rank. A tap on the tally or the picture skips to the end. */
+let tallyRun=null,tallySkip=false;
+function showRank(r){const el=$('rankLine');if(r.ai||!r.score||!(sb||db))return;
+  const set=n=>{if(run===r&&ovMode==='dead'&&n>0)el.textContent=n===1?'\u2605 THIS RUN TAKES #1 ON THE LEADERBOARD':'THIS RUN RANKS #'+fmt(n)+' ON THE LEADERBOARD';};
+  const local=()=>{if(boardState!=='ok')return;const o=board.filter(x=>x.id!==uid),k=o.filter(x=>x.score>r.score).length;
+    if(k<o.length||o.length<25)set(k+1);else if(run===r)el.textContent='OUTSIDE THE TOP 25 FOR NOW';};
+  if(sb)sbCall('score_rank',{p_score:r.score}).then(n=>{if(num(n))set(num(n));else local();},local);else local();}
+function runTally(){const r=run,el=$('tally'),big=$('bigscore');el.textContent='';$('rankLine').textContent='';tallyRun=r;tallySkip=false;
+  const bonus=r.stats.reduce((a,q)=>a+q[2],0),rows=[['DISTANCE \u00d7 MULTIPLIER','',Math.max(0,r.score-bonus),'#e9dfc6']].concat(r.stats.map(q=>[q[0],'\u00d7'+q[1],q[2],q[3]]));
+  const divs=rows.map(q=>{const d=document.createElement('div');d.style.borderLeftColor=q[3];
+    for(const [c,t] of [['tn',q[0]],['tc',q[1]],['tp','+'+fmt(q[2])]]){const e=document.createElement('span');e.className=c;e.textContent=t;d.appendChild(e);}el.appendChild(d);return d;});
+  let i=0,target=0,shown=0,next=performance.now()+250;big.textContent='0';
+  const fin=()=>{divs.forEach(d=>d.classList.add('in'));big.textContent=fmt(r.score);tallyRun=null;if(ovMode==='dead'&&run===r){sfx.big();showRank(r);}};
+  const tick=now=>{if(tallyRun!==r||run!==r||ovMode!=='dead')return;
+    if(tallySkip){fin();return;}
+    if(i<rows.length&&now>=next){divs[i].classList.add('in');target+=rows[i][2];i++;next=now+(rows.length>6?260:340);sfx.berry();}
+    shown+=(target-shown)*0.22;if(target-shown<1)shown=target;big.textContent=fmt(Math.floor(shown));
+    if(i>=rows.length&&shown>=target){fin();return;}
+    requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);}
 function showOverlay(m){
   ovMode=m;const d=m==='dead',rb=$('retry');
-  $('hero').style.display=d?'block':'none';
+  $('hero').style.display=d?'block':'none';if(!d){$('tally').textContent='';$('rankLine').textContent='';}
   for(const id of ['bCopy','bX','bBoard'])$(id).style.display=d?'':'none';
   $('bDare').style.display=d&&beat()?'inline-flex':'none';
   $('bCard').style.display=d&&dl?'':'none';
@@ -1408,7 +1442,7 @@ function showOverlay(m){
   $('boardWrap').classList.toggle('show',!d);$('bBoard').classList.remove('on');
   if(d){
     drawHero();
-    $('bigscore').textContent=fmt(run.score);$('eraChip').textContent='L'+run.level+' \u00b7 '+run.era;
+    runTally();$('eraChip').textContent='L'+run.level+' \u00b7 '+run.era;
     $('flag').textContent=run.ai?'AI RUN':beat()?'BEAT '+chal.name:chal?fmt(chal.score-run.score+1)+' TO BEAT '+chal.name:run.newBest?'\u2605 BEST':'';
     $('bDare').textContent=beat()?'YOU BEAT '+chal.name+' \u00b7 SEND IT BACK \u25b8':'';
     nmIn.value=myName;$('bX').href='https://x.com/intent/post?text='+encodeURIComponent(shareText());
@@ -1418,7 +1452,7 @@ function showOverlay(m){
   }
   renderBoard();renderVerify();ov.classList.add('show');$('panel').scrollTop=0;
 }
-function hideOverlay(){ov.classList.remove('show');ovMode='';ovDue=false;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();}
+function hideOverlay(){ov.classList.remove('show');ovMode='';tallyRun=null;ovDue=false;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();}
 function makeCard(){
   const c=document.createElement('canvas');c.width=1200;c.height=630;const k=c.getContext('2d');k.imageSmoothingEnabled=false;
   const [hc,q]=heroScene(); // the pelican fills the right half; the words sit on the left
@@ -1439,6 +1473,7 @@ function makeCard(){
 $('retry').addEventListener('click',()=>{unlock();if(ovMode==='dead')start();else hideOverlay();});
 $('bPost').addEventListener('click',()=>postScore());
 $('bBoard').addEventListener('click',()=>{const on=$('boardWrap').classList.toggle('show');$('bBoard').classList.toggle('on',on);});
+for(const id of ['tally','hero'])$(id).addEventListener('click',()=>{tallySkip=true;});
 nmIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();postScore();}});
 $('vSend').addEventListener('click',sendCode);$('vOk').addEventListener('click',checkCode);
 $('vOut').addEventListener('click',()=>{vStep=1;$('vMsg').textContent='';setAuth(null);if(sb)loadBoardSB();});
