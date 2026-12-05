@@ -243,7 +243,7 @@ const inp={jump:false,duck:false};
 try{best=+localStorage.getItem('pelicanBest')||0;muted=localStorage.getItem('pelicanMute')==='1';}catch(e){}
 
 function reset(){
-  S={stats:{},streakK:'',streakN:0,t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
+  S={stats:{},hopN:0,landT:-9,bobN:0,bobT:-9,wasDuck:false,t:0,dist:0,level:1,speed:TUNE.v0,v:TUNE.v0,score:0,combo:0,hold:0,powT:6,powN:0,obs:[],picks:[],parts:[],pops:[],
      nextObs:560,dead:false,deadT:0,shake:0,banner:null,flash:0,aiUsed:false,beatT:0,beatN:0,botT:null,
      tear:0,noise:0,killer:'',newBest:false,quip:'',didTrick:false,tricks:0,
      p:{y:0,vy:0,ground:true,jbuf:0,duckAmt:0,pedal:0,rot:0,x:0,trick:0,trickN:0}};
@@ -288,12 +288,12 @@ function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1
 /* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
 /* What a run earned its bonus points from, kept per run for the tally on the finish card: [name, colour] in display order */
 const STAT={'SPAGHETTI BENCHMARK':'SPAGHETTI','COMPUTE! METER MAXED':'NVIDIA COMPUTE','CLEAN DATA! METER LOCKED 8s':'SCALE DATA',BACKFLIP:'FLIPS','DOUBLE FLIP':'FLIPS','TRIPLE FLIP':'FLIPS','MEGA FLIP':'FLIPS'};
-const STATS=[['STRAWBERRIES','#e8604a'],['SPAGHETTI','#e9cf8a'],['NVIDIA COMPUTE','#76b900'],['SCALE DATA','#ffffff'],['FLIPS','#6fb7ff'],['FLIPPED OVER IT','#f2c12e'],['FLIP GRAB','#f2c12e'],['OVER THE PARROT','#6fce6a'],['JUMP STREAK','#6fb7ff'],['DUCK STREAK','#c08cff'],['CLOSE CALL','#b9c2d4']];
+const STATS=[['STRAWBERRIES','#e8604a'],['SPAGHETTI','#e9cf8a'],['NVIDIA COMPUTE','#76b900'],['SCALE DATA','#ffffff'],['FLIPS','#6fb7ff'],['FLIPPED OVER IT','#f2c12e'],['FLIP GRAB','#f2c12e'],['OVER THE PARROT','#6fce6a'],['BUNNY HOP','#6fb7ff'],['DUCK BOB','#c08cff'],['CLOSE CALL','#b9c2d4']];
 function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;
   {const sk=label?(STAT[label]||label.replace(/ \u00d7\d+$/,'')):'STRAWBERRIES',st=S.stats[sk]||(S.stats[sk]={n:0,p:0});st.n++;st.p+=v;}
   S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,fg:300,sk:40,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
+const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,fg:300,sk:30,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
 /* Speed is flat within a level and steps up 12% at each new one, so a level-up is felt */
 const levelSpeed=L=>Math.min(1870,TUNE.v0*Math.pow(TUNE.sp,L-1));
 /* Levels advance on score. A level needs `secs` seconds of unmultiplied distance points. Measured with the autopilot: surviving
@@ -413,7 +413,7 @@ function update(dt){
   // player
   p.jbuf-=dt;p.pedal+=v*dt/15;
   if(p.ground&&!S.dead&&!quiet&&Math.random()<speedF()*dt*45)S.parts.push({x:PX-22+rnd(-4,4),y:GY-2,vx:rnd(-0.5,-0.2)*v,vy:rnd(-70,-10),t:0,life:0.28,key:'g3'});
-  if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;p.over=false;sfx.jump();
+  if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;p.over=false;p.chain=S.t-S.landT<0.3;sfx.jump();
     for(let i=0;i<3;i++)S.parts.push({x:PX-10,y:GY-2,vx:rnd(-160,-40),vy:rnd(-90,-20),t:0,life:0.3,key:'g3'});}
   if(!p.ground){
     if(!inp.jump&&p.vy>JCUT)p.vy=JCUT;
@@ -423,11 +423,20 @@ function update(dt){
       addScore(TUNE.fl*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl',p.trickN);sfx.trick(p.trickN);}
     if(p.y<=0){p.y=0;p.ground=true;p.vy=0;p.glide=false;sfx.land();
       if(p.trick<=0&&p.trickN>0&&p.over){addScore(TUNE.fo*p.trickN,PX+24,GY-64,'FLIPPED OVER IT','gold',0.5);sfx.near();}
-      p.over=false;
+      // style points: hops strung together in open road (ones that clear nothing) pay from the third on
+      if(p.over)S.hopN=0;else{S.hopN=p.chain?S.hopN+1:1;
+        if(S.hopN>=3){addScore(TUNE.sk*Math.min(S.hopN-2,5),PX+30,GY-96,'BUNNY HOP \u00d7'+S.hopN,'hl',TUNE.hc);sfx.near();}}
+      S.landT=S.t;p.over=false;
       if(p.trick>0){p.trick=0;S.combo=0;S.hold=0;S.bails=(S.bails||0)+1;S.shake=0.12;pop('BAIL! METER LOST',PX+20,GY-70,'red',12);sfx.bail();}
       for(let i=0;i<4;i++)S.parts.push({x:PX+rnd(-20,20),y:GY-2,vx:rnd(-200,60),vy:rnd(-110,-30),t:0,life:0.3,key:'g3'});}
   }
   p.duckAmt+=((inp.duck?1:0)-p.duckAmt)*Math.min(1,dt*28);
+  // style points: quick duck bobs in open road, with nothing overhead, pay from the third on
+  if(inp.duck&&!S.wasDuck&&p.ground){
+    if(S.obs.some(o=>o.x<PX+70&&o.x+o.w>PX-50))S.bobN=0;
+    else{S.bobN=S.t-S.bobT<0.6?S.bobN+1:1;if(S.bobN>=3){addScore(TUNE.sk*Math.min(S.bobN-2,5),PX+30,GY-80,'DUCK BOB \u00d7'+S.bobN,'pur',TUNE.hc);sfx.near();}}
+    S.bobT=S.t;}
+  S.wasDuck=inp.duck;
   // obstacles
   const ph=inp.duck?44:68,px0=PX-18,px1=PX+20;
   for(const o of S.obs){
@@ -437,14 +446,10 @@ function update(dt){
       if(!p.ground)p.over=true;
       if(o.y0<40)o.minC=Math.min(o.minC,p.y-(o.y0+o.h));
       if(o.kind==='parrotH'&&p.y>=o.y0+o.h)o.over=true;
-      if(p.y>=o.y0+o.h)o.how='JUMP';else if(inp.duck&&!o.how)o.how='DUCK';
       if(p.y<o.y0+o.h&&p.y+ph>o.y0){
         die(o);break;
       }
     }else if(ox1<=px0&&!o.passed){o.passed=true;if(o.kind==='captcha')sfx.tick();
-      // a streak: the third obstacle in a row cleared the same way, and each one after it, pays a growing bonus
-      if(o.how){if(S.streakK===o.how)S.streakN++;else{S.streakK=o.how;S.streakN=1;}
-        if(S.streakN>=3){addScore(TUNE.sk*Math.min(S.streakN-2,6),PX+40,GY-p.y-110,o.how+' STREAK \u00d7'+S.streakN,'hl',TUNE.hc);sfx.near();}}
       if(o.over){addScore(300,PX+20,GY-p.y-84,'OVER THE PARROT','gold',1);sfx.trick(2);}
       if(o.y0<40&&o.minC>=0&&o.minC<14){addScore(50,PX+20,GY-p.y-84,'CLOSE CALL','hl',TUNE.hc);sfx.near();}}
   }
