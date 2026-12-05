@@ -273,7 +273,7 @@ function burst(x,y,n,key,spd){for(let i=0;i<n;i++){const a=rnd(PI*2),s=rnd(0.3,1
 /* Bonus points (pickups, flips, close calls) grow with speed, as the distance points do, so their share stays steady */
 function addScore(n,x,y,label,key,heat){const r=n*TUNE.bon*S.v/400,v=label?Math.max(5,Math.round(r/5)*5):r;S.score+=v;S.combo=Math.min(1,S.combo+(heat||0)*TUNE.hp);if(label)pop(label+' +'+v,x,y,key,12);}
 /* Pacing knobs: t0/ti set how many points each level needs; sp, ga, gb set how much faster and denser each level gets */
-const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
+const TUNE={secs:112,bon:0.1,mx:3.8,pw:3,hp:0.8,hb:0.012,hs:0.3,hc:0.05,dec:0.14,wide:0.45,fl:300,fo:400,pw0:12,pw1:20,v0:440,sp:1.12,ga:0.085,gb:0.06};
 /* Speed is flat within a level and steps up 12% at each new one, so a level-up is felt */
 const levelSpeed=L=>Math.min(1870,TUNE.v0*Math.pow(TUNE.sp,L-1));
 /* Levels advance on score. A level needs `secs` seconds of unmultiplied distance points. Measured with the autopilot: surviving
@@ -389,15 +389,17 @@ function update(dt){
   S.score+=v*dt*0.03*mult(); // distance points, times the meter
   // player
   p.jbuf-=dt;p.pedal+=v*dt/15;
-  if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;sfx.jump();
+  if(p.ground&&p.jbuf>0){p.vy=JV;p.ground=false;p.jbuf=0;p.trickN=0;p.over=false;sfx.jump();
     for(let i=0;i<3;i++)S.parts.push({x:PX-10,y:GY-2,vx:rnd(-160,-40),vy:rnd(-90,-20),t:0,life:0.3,key:'g3'});}
   if(!p.ground){
     if(!inp.jump&&p.vy>JCUT)p.vy=JCUT;
     p.glide=inp.jump&&!inp.duck&&p.vy<0; // holding jump on the way down: the pelican flaps and falls slower
     p.vy-=G*(inp.duck?3:p.glide?0.4:1)*dt;if(p.glide&&p.vy<-260)p.vy=-260;p.y+=p.vy*dt;
     if(p.trick>0&&(p.trick+=dt/TRICK_T)>=1){p.trick=0;p.trickN++;S.tricks++;S.didTrick=true;
-      addScore(100*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl',p.trickN);sfx.trick(p.trickN);}
+      addScore(TUNE.fl*p.trickN,PX+10,GY-p.y-96,['BACKFLIP','DOUBLE FLIP','TRIPLE FLIP','MEGA FLIP'][Math.min(3,p.trickN-1)],'hl',p.trickN);sfx.trick(p.trickN);}
     if(p.y<=0){p.y=0;p.ground=true;p.vy=0;p.glide=false;sfx.land();
+      if(p.trick<=0&&p.trickN>0&&p.over){addScore(TUNE.fo*p.trickN,PX+24,GY-64,'FLIPPED OVER IT','gold',0.5);sfx.near();}
+      p.over=false;
       if(p.trick>0){p.trick=0;S.combo=0;S.hold=0;S.bails=(S.bails||0)+1;S.shake=0.12;pop('BAIL! METER LOST',PX+20,GY-70,'red',12);sfx.bail();}
       for(let i=0;i<4;i++)S.parts.push({x:PX+rnd(-20,20),y:GY-2,vx:rnd(-200,60),vy:rnd(-110,-30),t:0,life:0.3,key:'g3'});}
   }
@@ -408,6 +410,7 @@ function update(dt){
     o.x-=(v+o.vx)*dt;
     const ox0=o.x+3,ox1=o.x+o.w-3;
     if(ox1>px0&&ox0<px1){
+      if(!p.ground)p.over=true;
       if(o.y0<40)o.minC=Math.min(o.minC,p.y-(o.y0+o.h));
       if(o.kind==='parrotH'&&p.y>=o.y0+o.h)o.over=true;
       if(p.y<o.y0+o.h&&p.y+ph>o.y0){
@@ -526,8 +529,8 @@ function drawPelican(L,gy){
     if(D3){g.globalAlpha=0.55;for(let i=0;i<4;i++)R(-1+i*2,by+i,7-i*2,2,P.o2);g.globalAlpha=0.9;for(let i=0;i<3;i++)R(-11+i,by-6+i,5-i,1,P.hl);g.globalAlpha=1;}
     ln(1,by-4,hx-1,hy+2,bw,Q>1?2:3);disc(hx,hy,4,bw);
     if(D3){g.globalAlpha=0.5;R(hx,hy+1,4,3,P.o2);g.globalAlpha=0.9;R(hx-2,hy-3,2,1,P.hl);g.globalAlpha=1;}
-    if(F>=3){R(hx+3,hy,13,2,P.pouch);R(hx+4,hy+2,9,2,P.pouch);if(Q<2)R(hx+5,hy+4,4,1,P.pouch);}
-    R(hx+3,hy-2,16,2,P.beak);if(Q<2)R(hx+18,hy-1,2,1,P.beak);
+    if(F>=3){R(hx+2,hy,17,2,P.pouch);R(hx+2,hy+2,15,2,P.pouch);R(hx+3,hy+4,12,2,P.pouch);R(hx+5,hy+6,8,1,P.pouch);if(Q<2){R(hx+7,hy+7,4,1,P.pouch);R(hx+4,hy+5,9,1,P.beak);}}
+    R(hx+3,hy-2,F>=3?19:16,2,P.beak);if(Q<2){R(hx+(F>=3?21:18),hy-1,2,1,P.beak);if(F>=3)R(hx+22,hy,1,2,P.beak);}
     R(hx+1,hy-2,tk,tk,S.dead?P.red:P.eye);
     if(look.shades){R(hx-1,hy-3,5,2,P.ink);R(hx-4,hy-3,3,1,P.ink);}
     if(F>=3)for(let i=0;i<5;i++)R(hx-4-i*2,hy+5+Math.sin(t*12+i)*1.2+i*0.5,2,2,P[look.scarf]||look.scarf);
@@ -547,33 +550,36 @@ function ext(x,y,w,h,top,side){for(let j=1;j<=3;j++){R(x+j,y-j,w,1,top);R(x+w-1+
 function drawObs(o,gy){
   const P=pal,w=Math.round(o.w/2),top=-gy,k=o.kind,hz=P.red,ol=Q<4;
   setO(o.x/2,gy);
-  if(k==='captcha'){ // one big checkbox; it gets ticked once you are over it
-    if(ol)R(-2,-21,23,21,hz);
-    if(D3)ext(0,-19,19,19,P.hl,P.o2);
-    R(0,-19,19,19,P.paper);
-    if(Q<4){R(0,-19,19,1,P.hl);R(3,-16,12,12,P.o3);R(5,-14,8,8,o.passed?P.grn:P.paper);
-      if(o.passed){ln(6,-10,8,-8,P.hl,2);ln(8,-8,12,-13,P.hl,2);}
-      R(3,-3,12,2,P.blu);}
-    else{R(4,-16,12,12,P.hl);if(o.passed)R(8,-12,4,4,P.ink);}
+  if(k==='captcha'){ // a checkbox that gets ticked once you are over it; a bare box at first, on a card from the 3D level on
+    const fr=(x,y,w,h,t,c)=>{R(x,y,w,t,c);R(x,y+h-t,w,t,c);R(x,y+t,t,h-2*t,c);R(x+w-t,y+t,t,h-2*t,c);};
+    if(Q>=4){R(0,-20,20,20,P.ink);R(4,-16,12,12,P.hl);if(o.passed)R(8,-12,4,4,P.ink);}
+    else if(SI>=4){R(-2,-21,23,21,hz);if(D3)ext(0,-19,19,19,P.hl,P.o2);R(0,-19,19,19,P.paper);R(0,-19,19,1,P.hl);
+      fr(2,-17,15,15,2,P.o3);if(o.passed){R(4,-15,11,11,P.grn);ln(6,-10,8,-7,P.hl,2);ln(8,-7,13,-13,P.hl,2);}}
+    else{const t=Q>1?4:3;fr(-2,-22,24,22,2,hz);fr(0,-20,20,20,t,P.paper);fr(t,-20+t,20-2*t,20-2*t,Q,P.ink);
+      if(o.passed){R(t,-20+t,20-2*t,20-2*t,P.grn);ln(6,-10,8,-7,P.hl,2);ln(8,-7,14,-14,P.hl,2);}}
   }else if(k==='pol'){ // a senator at a podium, with a "no AI" sign on it
     if(Q>=4){R(0,-20,24,20,P.ink);R(4,-44,16,24,P.ink);R(8,-40,8,4,P.hl);R(8,-16,8,8,P.hl);}
     else{const suit=o.v?P.pur:P.o3,skin=P.pouch;
       R(-3,-23,28,23,hz);R(2,-34,18,13,hz);R(3,-45,16,13,hz);R(-2,-41,6,13,hz);
       R(4,-32,14,12,suit);R(9,-32,4,5,P.paper);R(10,-30,2,5,o.v?P.gold:P.red);
-      ln(5,-29,1,-36,suit,3);R(0,-39,3,3,skin);
+      {const up=Math.floor(S.t*5+o.seed)%2;ln(5,-29,1,up?-37:-33,suit,3);R(0,up?-40:-36,3,3,skin);}
       R(6,-42,10,10,skin);
       if(o.v){R(5,-43,12,4,P.gold);R(5,-40,2,8,P.gold);R(15,-40,2,8,P.gold);}
       else{R(5,-42,2,5,P.hl);R(15,-42,2,5,P.hl);R(4,-40,1,3,P.hl);R(17,-40,1,3,P.hl);if(Q<2)R(7,-43,8,1,P.hl);}
-      R(7,-38,3,3,P.ink);R(12,-38,3,3,P.ink);R(10,-37,2,1,P.ink);if(Q<2){R(8,-37,1,1,P.hl);R(13,-37,1,1,P.hl);}R(9,-34,4,1,P.red);
+      R(7,-38,3,3,P.ink);R(12,-38,3,3,P.ink);R(10,-37,2,1,P.ink);if(Q<2){R(8,-37,1,1,P.hl);R(13,-37,1,1,P.hl);}{const yap=Math.floor(S.t*9+o.seed*3)%2;R(9,-35,4,yap?2:1,yap?P.ink:P.red);if(yap){R(20,-41,3,1,P.ink);R(21,-38,3,1,P.ink);R(20,-35,3,1,P.ink);}}
       if(D3)ext(0,-20,22,20,P.hl,P.ink);
       R(0,-20,22,20,P.o2);R(-1,-21,24,2,P.metal);
       R(5,-17,12,12,P.paper);ring(11,-11,5,1,P.red);ln(8,-14,14,-8,P.red);}
-  }else if(k==='clips'){ // three separate paperclips, two on the ground and one on top
-    for(const c of [[1,-8],[21,-8],[11,-15]]){const x0=c[0],y0=c[1];
-      if(Q>=4){R(x0>10&&x0<20?12:x0>20?20:0,y0<-10?-16:-8,16,8,P.ink);continue;}
-      R(x0-1,y0-2,18,11,hz);R(x0-2,y0-1,20,9,hz);R(x0+1,y0,14,7,P.metal);R(x0,y0+1,16,5,P.metal);R(x0+2,y0+1,12,5,P.sky[P.sky.length-1]);R(x0+1,y0+2,14,3,P.sky[P.sky.length-1]);
-      R(x0+4,y0+2,10,3,P.metal);R(x0+5,y0+3,8,1,P.sky[P.sky.length-1]);
-      if(Q<2)R(x0+1,y0,13,1,P.hl);}
+  }else if(k==='clips'){ // three paperclips drawn as bent wire: an outer loop with the inner loop tucked inside
+    if(Q>=4){R(0,-8,16,8,P.ink);R(20,-8,16,8,P.ink);R(12,-16,16,8,P.ink);R(4,-4,8,4,P.hl);R(24,-4,8,4,P.hl);R(16,-12,8,4,P.hl);}
+    else{const u=Q,wire=(x0,y0,c)=>{ // 22 x 10 at 1 px wire, or the same shape in 2 px blocks for the 8-bit look
+        if(u>1){R(x0+2,y0,18,2,c);R(x0+2,y0+8,18,2,c);R(x0,y0+2,2,6,c);R(x0+20,y0+2,2,6,c);R(x0+6,y0+4,12,2,c);return;}
+        R(x0+2,y0,18,1,c);R(x0+2,y0+9,18,1,c);R(x0,y0+2,1,6,c);R(x0+21,y0+2,1,6,c);R(x0+1,y0+1,1,1,c);R(x0+20,y0+1,1,1,c);R(x0+1,y0+8,1,1,c);R(x0+20,y0+8,1,1,c);
+        R(x0+6,y0+3,12,1,c);R(x0+6,y0+6,12,1,c);R(x0+18,y0+4,1,2,c);R(x0+4,y0+4,1,3,c);R(x0+5,y0+3,1,1,c);R(x0+5,y0+6,1,1,c);};
+      // each clip sits on a dark capsule with a red rim, so the silver wire is what you see
+      for(const c of [[0,-10],[17,-10],[8,-16]]){const x0=c[0],y0=c[1];R(x0-u+1,y0-u,22+2*u-2,10+2*u,hz);R(x0-u,y0-u+1,22+2*u,10+2*u-2,hz);R(x0+1,y0,20,10,P.ink);R(x0,y0+1,22,8,P.ink);
+        wire(x0,y0,P.metal);if(u<2){R(x0+3,y0,14,1,P.hl);R(x0+7,y0+3,9,1,P.hl);}}
+}
   }else if(k==='rack'){ // a row of GPU racks hanging from above
     if(ol)R(-2,top,w+4,-24-top,hz);
     if(D3)for(let j=1;j<=3;j++)R(w-1+j,top,1,-26-top-j,P.o2);
@@ -588,8 +594,10 @@ function drawObs(o,gy){
     if(Q<4)R(0,-28,w,2,hz);
   }else if(k==='eu'){ // the flag: blue with a ring of gold stars
     if(Q>=4){R(0,-44,32,20,P.ink);R(12,-40,8,12,P.hl);}
-    else{R(-2,-44,36,22,hz);R(0,-42,32,18,P.blu);if(Q<2)R(0,-42,32,1,P.hl);
-      const n=Q>1?8:12;for(let i=0;i<n;i++){const an=i*PI*2/n;R(16+Math.cos(an)*6.5-Q/2,-33+Math.sin(an)*6.5-Q/2,Q>1?2:2,Q>1?2:2,P.gold);}}
+    else{const wv=x=>Q>1?0:Math.round(Math.sin(S.t*4+o.seed+x*0.22)*1.4);
+      for(let x=0;x<32;x+=4)R(x-(x?0:2),-44+wv(x),4+(x===0||x===28?2:0),22,hz);
+      for(let x=0;x<32;x+=4){R(x,-42+wv(x),4,18,P.blu);if(Q<2)R(x,-42+wv(x),4,1,P.hl);}
+      const n=Q>1?8:12;for(let i=0;i<n;i++){const an=i*PI*2/n,sx=16+Math.cos(an)*6.5;R(sx-Q/2,-33+Math.sin(an)*6.5-Q/2+wv(Math.floor(sx/4)*4),2,2,P.gold);}}
   }else{ // stochastic parrot: green once there is colour; red outline, red speed streaks and a blinking "!" mark it as a threat
     const yb=-o.y0/2+Math.sin(S.t*7+o.seed),fl=Math.sin(S.t*22+o.seed)>0,bc=Q>=4?P.ink:P.grn,wy=yb-(fl?15:5),sc=Q>=4?P.ink:hz;
     if(ol){R(-1,yb-14,10,10,hz);R(3,yb-12,15,11,hz);R(14,yb-12,11,7,hz);R(-6,yb-12,8,8,hz);R(6,wy-2,11,8,hz);}
@@ -620,9 +628,11 @@ function drawPick(k,gy){
     R(3,-3,4,1,P.hl);R(3,1,4,1,P.hl);}
   else if(k.kind==='scale'){ // the mark as a bare silhouette: a large corner triangle and a small one tucked under it
     for(const [dx,c] of [[1,P.ink],[0,'#ffffff']]){for(let i=0;i<15;i+=Q)R(-8+i+dx,-8+i+dx,15-i,Q,c);for(let i=0;i<6;i+=Q)R(-8+i+dx,2+i+dx,6-i,Q,c);}}
-  else{R(-7,1,15,2,P.paper);R(-6,3,13,2,P.paper);R(-4,5,9,1,P.o2);R(-6,-3,13,4,P.pasta);R(-4,-5,9,2,P.pasta);R(-2,-6,5,2,P.red);
-    if(Q<2){R(-4,-2,3,1,P.gold);R(1,-3,3,1,P.gold);R(-1,-1,4,1,P.gold);
-      g.globalAlpha=0.5;const f=(S.t*6+k.seed)%4;R(-2+Math.sin(S.t*4+k.seed),-9-f,1,2,P.hud);R(2,-8-(f+2)%4,1,2,P.hud);g.globalAlpha=1;}}
+  else{ // a heap of spaghetti with two meatballs and loose strands hanging down; no plate
+    ell(0,0,8,5,P.pasta);R(-7,4,1,4,P.pasta);R(-4,5,1,4,P.pasta);R(0,5,1,3,P.pasta);R(3,5,1,4,P.pasta);R(6,4,1,3,P.pasta);
+    if(Q<2){R(-6,-1,5,1,P.gold);R(-1,-2,6,1,P.gold);R(-5,1,7,1,P.gold);R(1,2,5,1,P.gold);R(-3,3,5,1,P.gold);}
+    R(-3,-8,5,5,P.red);if(Q<2){R(-3,-8,1,1,P.pasta);R(1,-8,1,1,P.pasta);R(-2,-7,1,1,P.hl);}ln(3,-3,9,-12,P.metal,Q>1?2:1);if(Q<2){R(8,-14,1,3,P.metal);R(10,-13,1,3,P.metal);}
+    if(Q<2){g.globalAlpha=0.5;const f=(S.t*6+k.seed)%4;R(-2+Math.sin(S.t*4+k.seed),-11-f,1,2,P.hud);R(3,-10-(f+2)%4,1,2,P.hud);g.globalAlpha=1;}}
 }
 
 function drawWorld(si,L){
@@ -770,8 +780,10 @@ function pelV(L){
   {const f=p.glide?Math.sin(t*36)*9-7:air?-3:0;vE(-11,by+1+f,p.glide?15:11,7-d);vf('w2',by-6+f,by+8+f);}
   X.beginPath();X.moveTo(2,by-8);X.quadraticCurveTo(hx-9,(by+hy)/2-4,hx-2,hy+5);vs(bw,6);
   vE(hx,hy,8,8);vf(bw,hy-8,hy+8);
-  X.beginPath();X.moveTo(hx+6,hy+1);X.lineTo(hx+36+bl,hy+2);X.quadraticCurveTo(hx+22,hy+14,hx+8,hy+7);X.closePath();vf('pouch',hy,hy+12);
-  vP([hx+6,hy-4,hx+40+bl,hy,hx+6,hy+2]);vf('beak',hy-4,hy+2);
+  // the pelican's signature: a long bill with a hooked tip and a deep, sagging throat pouch
+  X.beginPath();X.moveTo(hx+5,hy+1);X.lineTo(hx+41+bl,hy+2);X.bezierCurveTo(hx+34,hy+20,hx+14,hy+24,hx+4,hy+8);X.closePath();vf('pouch',hy,hy+20);
+  if(vm<3){X.strokeStyle=P.beak;X.lineWidth=1;X.globalAlpha=0.6;X.beginPath();X.moveTo(hx+10,hy+6);X.quadraticCurveTo(hx+22,hy+15,hx+34,hy+6);X.stroke();X.globalAlpha=1;}
+  vP([hx+5,hy-5,hx+44+bl,hy-1,hx+45+bl,hy+4,hx+41+bl,hy+2,hx+6,hy+2]);vf('beak',hy-5,hy+3);
   X.fillStyle=S.dead?P.red:P.eye;vE(hx+2,hy-3,1.9,1.9);X.fill();
   if(vm<2){X.fillStyle='#ffffff';vE(hx+2.6,hy-3.6,0.7,0.7);X.fill();}
   if(look.shades){X.fillStyle=P.ink;if(vm===3){X.strokeStyle=P.w;X.lineWidth=1;X.strokeRect(hx-2,hy-6,10,4);}else{X.fillRect(hx-2,hy-6,10,4);X.fillRect(hx-8,hy-5,7,1.5);}}
@@ -800,22 +812,23 @@ function obsV(o){
   X.save();
   HZ=true;
   if(k==='captcha'){vR(x,gy-38+jx,38,38-jx,5);vf('paper',gy-38,gy);HZ=false;
-    if(o.passed&&vm<3){X.fillStyle=P.grn;X.fillRect(x+8,gy-32,22,22);}
-    X.strokeStyle=o.passed?P.grn:P.o3;X.lineWidth=3;X.strokeRect(x+8,gy-32,22,22);
-    if(o.passed){X.strokeStyle=vm===3?P.grn:'#ffffff';X.lineWidth=4;X.beginPath();X.moveTo(x+12,gy-21);X.lineTo(x+17,gy-15);X.lineTo(x+26,gy-27);X.stroke();}
-    X.fillStyle=P.blu;X.fillRect(x+8,gy-6,22,3);
+    if(o.passed&&vm<3){X.fillStyle=P.grn;X.fillRect(x+7,gy-31,24,24);}
+    X.strokeStyle=o.passed?P.grn:P.o3;X.lineWidth=4;X.lineJoin='miter';X.strokeRect(x+7,gy-31,24,24);X.lineJoin='round';
+    if(o.passed){X.strokeStyle=vm===3?P.grn:'#ffffff';X.lineWidth=5;X.beginPath();X.moveTo(x+11.5,gy-19);X.lineTo(x+17,gy-13);X.lineTo(x+27,gy-26);X.stroke();}
   }else if(k==='pol'){const suit=o.v?'pur':'o3';
     X.translate(x,gy);X.scale(44/34,84/72);X.translate(-x,-gy);
     vP([x+2,gy,x+32,gy,x+34,gy-33,x,gy-33]);vf('o2',gy-33,gy);
     vR(x+7,gy-56,20,25,5);vf(suit,gy-56,gy-31);
     vE(x+17,gy-63,8,8.5);vf('pouch',gy-72,gy-54);HZ=false;
-    if(vm<3){X.strokeStyle=P.red;X.lineWidth=9;X.beginPath();X.moveTo(x+9,gy-50);X.lineTo(x+3,gy-58);X.lineTo(x+3,gy-68);X.stroke();}
-    vL([x+9,gy-50,x+3,gy-58,x+3,gy-66],suit,4);X.fillStyle=P.pouch;vE(x+3,gy-68,2.4,2.4);X.fill();
+    const ay=Math.sin(t*9+o.seed)*3.5,yap=Math.abs(Math.sin(t*11+o.seed*3)); // the arm pumps and the mouth never stops
+    if(vm<3){X.strokeStyle=P.red;X.lineWidth=9;X.beginPath();X.moveTo(x+9,gy-50);X.lineTo(x+3,gy-58);X.lineTo(x+3,gy-68+ay);X.stroke();}
+    vL([x+9,gy-50,x+3,gy-58,x+3,gy-66+ay],suit,4);X.fillStyle=P.pouch;vE(x+3,gy-68+ay,2.4,2.4);X.fill();
     X.fillStyle=P.paper;vP([x+14,gy-56,x+20,gy-56,x+17,gy-46]);X.fill();X.fillStyle=o.v?P.gold:P.red;X.fillRect(x+16,gy-54,2,7);
     if(o.v){X.fillStyle=P.gold;X.beginPath();X.ellipse(x+17,gy-65,9.5,8,0,PI,0);X.closePath();X.fill();X.fillRect(x+7.5,gy-66,3.5,11);X.fillRect(x+23,gy-66,3.5,11);}
     else{X.fillStyle=vm===3?P.w:'#ffffff';vE(x+9,gy-66,3.5,5);X.fill();vE(x+25,gy-66,3.5,5);X.fill();vE(x+13,gy-71,3,2);X.fill();vE(x+21,gy-71,3,2);X.fill();}
     X.strokeStyle=P.ink;X.lineWidth=1.2;vE(x+14,gy-63,2.6,2.6);X.stroke();vE(x+20.5,gy-63,2.6,2.6);X.stroke();
-    X.beginPath();X.moveTo(x+14.5,gy-58);X.lineTo(x+20,gy-58.5);X.strokeStyle=P.red;X.lineWidth=1.5;X.stroke();
+    X.fillStyle=vm===3?P.red:'#5a1414';vE(x+17.2,gy-57.6,2.6,0.5+1.9*yap);X.fill();
+    X.strokeStyle=vm===2?P.ink:P.hud;X.lineWidth=1.5;X.beginPath();for(let i=0;i<3;i++){if(Math.sin(t*11+o.seed*3+i*1.3)<0)continue;const sy=gy-66+i*5;X.moveTo(x+28,sy);X.lineTo(x+33+(i===1?2:0),sy-2+i*2);}X.stroke();
     X.fillStyle=P.metal;X.fillRect(x-1,gy-36,36,4);
     X.fillStyle=vm===3?'#000':P.paper;vE(x+17,gy-16,10,10);X.fill();X.strokeStyle=P.red;X.lineWidth=2.5;X.stroke();
     X.font='700 9px system-ui,sans-serif';X.textAlign='center';X.fillStyle=vm===3?P.red:P.ink;X.fillText('AI',x+17,gy-13);
@@ -836,11 +849,11 @@ function obsV(o){
         X.fillStyle=(Math.floor(t*6+i+c+o.seed)%3)?P.grn:P.red;X.fillRect(xx+7,y+4,4,4);
         X.fillStyle=P.o2;X.fillRect(xx+15,y+3,14,1.5);X.fillRect(xx+15,y+7,14,1.5);}}
     X.fillStyle=P.red;X.fillRect(x,gy-56,w,4);
-  }else if(k==='eu'){const cx=x+32,cy=gy-66+jx;
-    vR(x,cy-18,64,36,4);vf('blu',cy-18,cy+18);HZ=false;
-    X.fillStyle=P.gold;for(let i=0;i<12;i++){const an=i*PI/6,sx=cx+Math.cos(an)*12.5,sy=cy+Math.sin(an)*12.5;
+  }else if(k==='eu'){const cx=x+32,cy=gy-66+jx,wv=u=>Math.sin(t*4+o.seed+u*0.11)*2.2;
+    X.beginPath();for(let u=0;u<=64;u+=8)X.lineTo(x+u,cy-18+wv(u));for(let u=64;u>=0;u-=8)X.lineTo(x+u,cy+18+wv(u));X.closePath();vf('blu',cy-20,cy+20);HZ=false;
+    X.fillStyle=P.gold;for(let i=0;i<12;i++){const an=i*PI/6,sx=cx+Math.cos(an)*12.5,sy=cy+Math.sin(an)*12.5+wv(sx-x);
       X.beginPath();for(let j=0;j<10;j++){const r=j%2?1.3:3.2,a2=-PI/2+j*PI/5;X.lineTo(sx+Math.cos(a2)*r,sy+Math.sin(a2)*r);}X.closePath();X.fill();}
-    X.font='700 10px system-ui,sans-serif';X.textAlign='center';X.fillText('EU',cx,cy+3.5);
+    X.font='700 10px system-ui,sans-serif';X.textAlign='center';X.fillText('EU',cx,cy+3.5+wv(32));
   }else{const yb=gy-o.y0+Math.sin(t*7+o.seed)*2,fl=Math.sin(t*22+o.seed)>0;
     // red speed streaks behind it and a blinking warning sign above: it is coming at you
     HZW=3; // a thinner outline here, so the small body stays green
@@ -879,8 +892,12 @@ function pickV(k){
     const tri=pts=>{vP(pts);if(vm===3){X.strokeStyle='#ffffff';X.lineWidth=1.5;X.stroke();}
       else{X.lineJoin='round';X.strokeStyle=vm===2?P.ink:'rgba(10,12,20,.9)';X.lineWidth=5;X.stroke();X.fillStyle='#ffffff';X.fill();X.strokeStyle='#ffffff';X.lineWidth=1.5;X.stroke();}};
     tri([x-17,y-18,x+18,y-18,x+18,y+17]);tri([x-17,y+2,x-3,y+2,x-3,y+16]);}
-  else{X.beginPath();X.arc(x,y+1,14,0,PI);X.closePath();vf('paper',y+1,y+15);vE(x,y-2,12,6);vf('pasta',y-8,y+4);vE(x+1,y-7,4,4);vf('red',y-11,y-3);
-    if(vm<2){X.strokeStyle=P.gold;X.lineWidth=1;X.beginPath();X.moveTo(x-8,y-3);X.quadraticCurveTo(x-2,y-7,x+4,y-2);X.moveTo(x-5,y);X.quadraticCurveTo(x+2,y+3,x+9,y-2);X.stroke();}}
+  else{ // a heap of spaghetti with two meatballs and loose strands hanging down; no plate
+    for(const d of [[-9,7,-10,14],[-1,10,0,16],[8,8,10,13]])vL([x+d[0],y+d[1],x+d[2],y+d[3]],'pasta',2.6);
+    vE(x,y+2,15,9);vf('pasta',y-7,y+11);
+    X.strokeStyle=vm===3?P.pasta:P.gold;X.lineWidth=1.3;for(let i=0;i<5;i++){X.beginPath();X.ellipse(x-8+i*4,y+2,5,6.5-(i%2)*2,0.5*i,0.3,PI*1.5);X.stroke();}
+    vE(x-2,y-6,6,5.5);vf('red',y-11,y-1);if(vm<2){X.fillStyle='rgba(255,255,255,.55)';vE(x-4,y-8,1.5,1.5);X.fill();}
+    vL([x+6,y-1,x+17,y-19],'metal',2.6);vL([x+14,y-21,x+16,y-26],'metal',1.6);vL([x+17,y-19,x+19.5,y-24.5],'metal',1.6);vL([x+20,y-17.5,x+23,y-22.5],'metal',1.6);}
   const tw=Math.floor(t*8+k.seed*3)%4;X.fillStyle=P.hl;X.fillRect(x+[-16,14,-12,10][tw]*(big?1.5:1),y+[-12,-10,12,10][tw]*(big?1.5:1),2.5,2.5);
   if(vm===3&&big){X.font='9px ui-monospace,Menlo,monospace';X.textAlign='center';X.fillStyle=P.gold;X.fillText(VAL[k.kind],x,y-30);}
 }
