@@ -622,7 +622,8 @@ function drawObs(o,gy){
         R(x0+2,y0,18,1,c);R(x0+2,y0+9,18,1,c);R(x0,y0+2,1,6,c);R(x0+21,y0+2,1,6,c);R(x0+1,y0+1,1,1,c);R(x0+20,y0+1,1,1,c);R(x0+1,y0+8,1,1,c);R(x0+20,y0+8,1,1,c);
         R(x0+6,y0+3,12,1,c);R(x0+6,y0+6,12,1,c);R(x0+18,y0+4,1,2,c);R(x0+4,y0+4,1,3,c);R(x0+5,y0+3,1,1,c);R(x0+5,y0+6,1,1,c);};
       // each clip sits on a dark capsule with a red rim, so the silver wire is what you see
-      for(const c of [[0,-10],[17,-10],[8,-16]]){const x0=c[0],y0=c[1];R(x0-u+1,y0-u,22+2*u-2,10+2*u,hz);R(x0-u,y0-u+1,22+2*u,10+2*u-2,hz);R(x0+1,y0,20,10,P.ink);R(x0,y0+1,22,8,P.ink);
+      for(const c of [[0,-10],[17,-10],[8,-16]]){const x0=c[0],y0=c[1];R(x0-u+1,y0-u,22+2*u-2,10+2*u,hz);R(x0-u,y0-u+1,22+2*u,10+2*u-2,hz);}
+      for(const c of [[0,-10],[17,-10],[8,-16]]){const x0=c[0],y0=c[1];R(x0+1,y0,20,10,P.ink);R(x0,y0+1,22,8,P.ink);
         wire(x0,y0,P.metal);if(u<2){R(x0+3,y0,14,1,P.hl);R(x0+7,y0+3,9,1,P.hl);}}
 }
   }else if(k==='rack'){ // a row of GPU racks hanging from above
@@ -817,12 +818,15 @@ function buildHi(si){
   return o;
 }
 function tileHi(c,off,y,h,snap){off=((off%1024)+1024)%1024;if(snap)off=Math.round(off/8)*8;X.drawImage(c,-off,y,1024,h);if(1024-off<W)X.drawImage(c,1024-off,y,1024,h);}
+/* A hazard's silhouette is drawn twice: first every shape as a thick red stroke, then every shape filled on top,
+   so the red survives only around the outside and never between the parts */
+function hzSil(f){if(VM===3){HZ=true;f();HZ=false;return;}HZ=1;f();HZ=2;f();HZ=false;}
 function vf(key,y0,y1){const c=pal[key]||key;
+  if(HZ===1){X.strokeStyle=pal.red;X.lineWidth=HZW+(VM===2?4.5:2);X.stroke();return;}
   if(VM===3){X.fillStyle='rgba(0,10,16,.78)';X.fill();X.strokeStyle=HZ?pal.red:c;X.lineWidth=1.5;X.stroke();}
-  else if(VM===2){X.fillStyle=c;X.fill();X.strokeStyle=HZ?pal.red:pal.ink;X.lineWidth=HZ?HZW+0.5:2.5;X.stroke();}
+  else if(VM===2){X.fillStyle=c;X.fill();X.strokeStyle=pal.ink;X.lineWidth=2.5;X.stroke();}
   else{const gr=X.createLinearGradient(0,y0,0,y1+0.01);gr.addColorStop(0,lite(c));gr.addColorStop(1,dark(c));X.fillStyle=gr;X.fill();
-    if(HZ){X.strokeStyle=pal.red;X.lineWidth=HZW;X.stroke();}
-    else if(VM===1){const a=X.globalAlpha;X.strokeStyle=pal.hl;X.globalAlpha=a*0.45;X.lineWidth=2.5;X.stroke();X.globalAlpha=a;}}}
+    if(!HZ&&VM===1){const a=X.globalAlpha;X.strokeStyle=pal.hl;X.globalAlpha=a*0.45;X.lineWidth=2.5;X.stroke();X.globalAlpha=a;}}}
 function vs(key,w){const c=pal[key]||key;
   if(VM===3){X.strokeStyle=c;X.lineWidth=1.5;X.stroke();}
   else{if(VM===2){X.strokeStyle=pal.ink;X.lineWidth=w+3;X.stroke();}X.strokeStyle=c;X.lineWidth=w;X.stroke();}}
@@ -890,18 +894,18 @@ function pelV(L){
 function obsV(o){
   const P=pal,gy=YO+GY,k=o.kind,x=o.x,w=o.w,vm=VM,t=S.t,jx=vm===1?Math.sin(t*4+o.seed)*1.5:0;
   X.save();
-  HZ=true;
-  if(k==='captcha'){vR(x,gy-38+jx,38,38-jx,5);vf('paper',gy-38,gy);HZ=false;
+  if(k==='captcha'){hzSil(()=>{vR(x,gy-38+jx,38,38-jx,5);vf('paper',gy-38,gy);});
     if(o.passed&&vm<3){X.fillStyle=P.grn;X.fillRect(x+7,gy-31,24,24);}
     X.strokeStyle=o.passed?P.grn:P.o3;X.lineWidth=4;X.lineJoin='miter';X.strokeRect(x+7,gy-31,24,24);X.lineJoin='round';
     if(o.passed){X.strokeStyle=vm===3?P.grn:'#ffffff';X.lineWidth=5;X.beginPath();X.moveTo(x+11.5,gy-19);X.lineTo(x+17,gy-13);X.lineTo(x+27,gy-26);X.stroke();}
   }else if(k==='pol'){const suit=o.v?'pur':'o3';
     X.translate(x,gy);X.scale(44/34,84/72);X.translate(-x,-gy);
-    vP([x+2,gy,x+32,gy,x+34,gy-33,x,gy-33]);vf('o2',gy-33,gy);
-    vR(x+7,gy-56,20,25,5);vf(suit,gy-56,gy-31);
-    vE(x+17,gy-63,8,8.5);vf('pouch',gy-72,gy-54);HZ=false;
     const ay=Math.sin(t*9+o.seed)*3.5,yap=Math.abs(Math.sin(t*11+o.seed*3)); // the arm pumps and the mouth never stops
-    if(vm<3){X.strokeStyle=P.red;X.lineWidth=9;X.beginPath();X.moveTo(x+9,gy-50);X.lineTo(x+3,gy-58);X.lineTo(x+3,gy-68+ay);X.stroke();}
+    hzSil(()=>{
+      if(HZ===1){X.strokeStyle=P.red;X.lineWidth=10;X.beginPath();X.moveTo(x+9,gy-50);X.lineTo(x+3,gy-58);X.lineTo(x+3,gy-68+ay);X.stroke();}
+      vP([x+2,gy,x+32,gy,x+34,gy-33,x,gy-33]);vf('o2',gy-33,gy);
+      vR(x+7,gy-56,20,25,5);vf(suit,gy-56,gy-31);
+      vE(x+17,gy-63,8,8.5);vf('pouch',gy-72,gy-54);});
     vL([x+9,gy-50,x+3,gy-58,x+3,gy-66+ay],suit,4);X.fillStyle=P.pouch;vE(x+3,gy-68+ay,2.4,2.4);X.fill();
     X.fillStyle=P.paper;vP([x+14,gy-56,x+20,gy-56,x+17,gy-46]);X.fill();X.fillStyle=o.v?P.gold:P.red;X.fillRect(x+16,gy-54,2,7);
     if(o.v){X.fillStyle=P.gold;X.beginPath();X.ellipse(x+17,gy-65,9.5,8,0,PI,0);X.closePath();X.fill();X.fillRect(x+7.5,gy-66,3.5,11);X.fillRect(x+23,gy-66,3.5,11);}
@@ -916,12 +920,20 @@ function obsV(o){
   }else if(k==='clips'){HZ=false; // three separate paperclips: two on the ground, one resting on top
     const clip=(cx,cy,an)=>{X.save();X.translate(cx,cy);X.rotate(an);
       const path=()=>{X.beginPath();if(X.roundRect){X.roundRect(-18,-7,36,14,7);X.roundRect(-12,-3.5,26,7,3.5);}else{X.rect(-18,-7,36,14);X.rect(-12,-3.5,26,7);}};
-      path();if(vm===3){X.strokeStyle=P.red;X.lineWidth=1.5;X.stroke();}
-      else{X.strokeStyle=P.red;X.lineWidth=7;X.stroke();path();X.strokeStyle=vm===2?P.ink:dark(P.metal);X.lineWidth=4.5;X.stroke();path();X.strokeStyle=P.metal;X.lineWidth=2.5;X.stroke();
+      if(vm===3){path();X.strokeStyle=P.red;X.lineWidth=1.5;X.stroke();}
+      else if(red){X.beginPath();if(X.roundRect)X.roundRect(-18,-7,36,14,7);else X.rect(-18,-7,36,14);X.strokeStyle=P.red;X.lineWidth=9;X.stroke();}
+      else{path();X.strokeStyle=vm===2?P.ink:dark(P.metal);X.lineWidth=4.5;X.stroke();path();X.strokeStyle=P.metal;X.lineWidth=2.5;X.stroke();
         X.strokeStyle=P.hl;X.lineWidth=1;X.beginPath();X.moveTo(-11,-7.6);X.lineTo(10,-7.6);X.stroke();}
       X.restore();};
+    // red goes down first, and only outside the pile: the gaps inside the wire loops are cut out of it
+    let red=vm<3;
+    if(red){const at=[[x+20,gy-9,-0.12+jx*0.02],[x+58,gy-9,0.1],[x+39,gy-20,-0.04+jx*0.02]];
+      X.save();X.beginPath();X.rect(x-20,gy-60,w+60,80);
+      for(const a of at){const c=Math.cos(a[2]),s2=Math.sin(a[2]),p=(u,v)=>[a[0]+u*c-v*s2,a[1]+u*s2+v*c];
+        const q=[p(-13,-4.5),p(13,-4.5),p(13,4.5),p(-13,4.5)];X.moveTo(q[0][0],q[0][1]);for(let i=1;i<4;i++)X.lineTo(q[i][0],q[i][1]);X.closePath();}
+      X.clip('evenodd');for(const a of at)clip(a[0],a[1],a[2]);X.restore();red=false;}
     clip(x+20,gy-9,-0.12+jx*0.02);clip(x+58,gy-9,0.1);clip(x+39,gy-20,-0.04+jx*0.02);
-  }else if(k==='rack'){vP([x,-20,x+w,-20,x+w,gy-52,x,gy-52]);vf('o3',0,gy-52);HZ=false;
+  }else if(k==='rack'){hzSil(()=>{vP([x,-20,x+w,-20,x+w,gy-52,x,gy-52]);vf('o3',0,gy-52);});
     for(let xx=x,c=0;xx<x+w-1;xx+=36,c++){
       if(c){X.fillStyle=P.ink;X.fillRect(xx-1,0,2,gy-56);}
       for(let y=gy-72,i=0;y>-12;y-=17,i++){
@@ -930,18 +942,18 @@ function obsV(o){
         X.fillStyle=P.o2;X.fillRect(xx+15,y+3,14,1.5);X.fillRect(xx+15,y+7,14,1.5);}}
     X.fillStyle=P.red;X.fillRect(x,gy-56,w,4);
   }else if(k==='eu'){const cx=x+32,cy=gy-66+jx,wv=u=>Math.sin(t*4+o.seed+u*0.11)*2.2;
-    X.beginPath();for(let u=0;u<=64;u+=8)X.lineTo(x+u,cy-18+wv(u));for(let u=64;u>=0;u-=8)X.lineTo(x+u,cy+18+wv(u));X.closePath();vf('blu',cy-20,cy+20);HZ=false;
+    hzSil(()=>{X.beginPath();for(let u=0;u<=64;u+=8)X.lineTo(x+u,cy-18+wv(u));for(let u=64;u>=0;u-=8)X.lineTo(x+u,cy+18+wv(u));X.closePath();vf('blu',cy-20,cy+20);});
     X.fillStyle=P.gold;for(let i=0;i<12;i++){const an=i*PI/6,sx=cx+Math.cos(an)*12.5,sy=cy+Math.sin(an)*12.5+wv(sx-x);
       X.beginPath();for(let j=0;j<10;j++){const r=j%2?1.3:3.2,a2=-PI/2+j*PI/5;X.lineTo(sx+Math.cos(a2)*r,sy+Math.sin(a2)*r);}X.closePath();X.fill();}
     X.font='700 10px system-ui,sans-serif';X.textAlign='center';X.fillText('EU',cx,cy+3.5+wv(32));
   }else{const yb=gy-o.y0+Math.sin(t*7+o.seed)*2,fl=Math.sin(t*22+o.seed)>0;
     // red speed streaks behind it and a blinking warning sign above: it is coming at you
-    HZW=3; // a thinner outline here, so the small body stays green
+    HZW=3; // a thinner outline here: it is a small bird
     X.strokeStyle=P.red;X.lineWidth=2.5;X.globalAlpha=0.8;X.beginPath();for(const s2 of [[-19,16],[-12,22],[-5,12]]){X.moveTo(x+50,yb+s2[0]);X.lineTo(x+50+s2[1],yb+s2[0]);}X.stroke();X.globalAlpha=1;
-    vP([x+30,yb-17,x+46,yb-22,x+44,yb-9,x+30,yb-9]);vf('grn',yb-22,yb-9);
-    vE(x+22,yb-13,13,8);vf('grn',yb-21,yb-5);vE(x+8,yb-18,7,7);vf('grn',yb-25,yb-11);
-    vP([x+16,yb-14,x+31,yb-14,x+25,yb-(fl?32:0)]);vf('tree',yb-32,yb);
-    vP([x+3,yb-22,x-9,yb-19,x+3,yb-17]);vf('gold',yb-22,yb-17);vP([x+3,yb-16,x-6,yb-12,x+4,yb-13]);vf('gold',yb-16,yb-12);HZ=false;
+    hzSil(()=>{vP([x+30,yb-17,x+46,yb-22,x+44,yb-9,x+30,yb-9]);vf('grn',yb-22,yb-9);
+      vP([x+3,yb-22,x-9,yb-19,x+3,yb-17]);vf('gold',yb-22,yb-17);vP([x+3,yb-16,x-6,yb-12,x+4,yb-13]);vf('gold',yb-16,yb-12);
+      vE(x+22,yb-13,13,8);vf('grn',yb-21,yb-5);vE(x+8,yb-18,7,7);vf('grn',yb-25,yb-11);
+      vP([x+16,yb-14,x+31,yb-14,x+25,yb-(fl?32:0)]);vf('tree',yb-32,yb);});
     X.fillStyle=P.red;vP([x+40,yb-20,x+46,yb-22,x+45,yb-11,x+40,yb-11]);X.fill();
     X.fillStyle=P.red;vE(x+7,yb-20,2.4,2.4);X.fill();vL([x+3,yb-25,x+11,yb-21],'ink',2);
     if(Math.floor(t*6+o.seed)%2){const wy=yb-(fl?48:40),wx=x+21;vP([wx,wy-13,wx+10,wy+4,wx-10,wy+4]);X.fillStyle=P.red;X.fill();
@@ -1240,6 +1252,8 @@ function render(time){
     txt(b.a,W/2,y,30,pal.hud,'center',true);fitTxt(b.b,W/2,y+22,13,pal.hud,W-40);
     if(b.c)fitTxt('✦ '+b.c+' ✦',W/2,y+44,11,pal.gold,W-40,true);ctx.globalAlpha=1;}
   const blink=Math.sin(time/220)>-0.3;
+  if(paused&&mode==='play'){ctx.fillStyle='rgba(5,8,14,.55)';ctx.fillRect(0,0,W,VH);
+    txt('PAUSED',W/2,VH/2-6,30,'#f1ead8','center',true);if(blink)txt(isTouch?'TAP TO RESUME':'PRESS SPACE TO RESUME',W/2,VH/2+22,11,'#b9c2d4');}
   if(mode==='title'){
     ctx.fillStyle='rgba(5,8,14,.42)';ctx.fillRect(0,0,W,VH);
     const cy=VH/2-70;
@@ -1487,7 +1501,7 @@ function showOverlay(m){
   }
   renderBoard();renderVerify();ov.classList.add('show');$('panel').scrollTop=0;
 }
-function hideOverlay(){ov.classList.remove('show');ovMode='';tallyRun=null;ovDue=false;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();}
+function hideOverlay(){closeTip();ov.classList.remove('show');ovMode='';tallyRun=null;ovDue=false;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();}
 function makeCard(){
   const c=document.createElement('canvas');c.width=1200;c.height=630;const k=c.getContext('2d');k.imageSmoothingEnabled=false;
   const [hc,q]=heroScene(); // the pelican fills the right half; the words sit on the left
@@ -1517,7 +1531,9 @@ $('bPost').addEventListener('click',()=>postScore());
 $('bBoard').addEventListener('click',()=>{const on=$('boardWrap').classList.toggle('show');$('bBoard').classList.toggle('on',on);});
 for(const id of ['tally','hero'])$(id).addEventListener('click',()=>{tallySkip=true;});
 nmIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();postScore();}});
-$('vInfo').addEventListener('click',()=>{const t=$('vTip'),on=t.hidden;t.hidden=!on;$('vInfo').setAttribute('aria-expanded',on?'true':'false');});
+$('vInfo').addEventListener('click',e=>{e.stopPropagation();const t=$('vTip'),on=t.hidden;t.hidden=!on;$('vInfo').setAttribute('aria-expanded',on?'true':'false');});
+const closeTip=()=>{$('vTip').hidden=true;$('vInfo').setAttribute('aria-expanded','false');};
+document.addEventListener('click',()=>{if(!$('vTip').hidden)closeTip();}); // a click anywhere else puts the privacy note away
 $('vSend').addEventListener('click',sendCode);$('vOk').addEventListener('click',checkCode);
 $('vOut').addEventListener('click',()=>{vStep=1;$('vMsg').textContent='';setAuth(null);if(sb)loadBoardSB();});
 $('vEmail').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendCode();}});
@@ -1547,10 +1563,14 @@ $('bCard').addEventListener('click',()=>{
 });
 
 /* ---------- input ---------- */
-function start(){const a=auto;hideOverlay();reset();look=newLook();mode='play';auto=a;S.aiUsed=a;hint.nDuck=hint.nJump=0;hint.duck=hint.jump=1;
+function start(){const a=auto;paused=false;hideOverlay();reset();look=newLook();mode='play';auto=a;S.aiUsed=a;hint.nDuck=hint.nJump=0;hint.duck=hint.jump=1;
   if(!a)pop(look.name+' ONLINE',PX+90,GY-120,'hl',11);}
+/* The run freezes when the window loses focus or the tab is hidden (or on P / Esc); the next press only resumes it */
+let paused=false;
+const pause=on=>{paused=!!on&&mode==='play'&&!S.dead;if(paused)inp.jump=inp.duck=false;};
 function press(k,key){
   unlock();
+  if(paused){paused=false;return;}
   if(mode==='title'){if(key&&k==='jump')start();return;}
   if(mode==='dead'){if(S.deadT>0.8)start();return;}
   if(auto)return;
@@ -1568,6 +1588,8 @@ addEventListener('keydown',e=>{
   if(tg==='BUTTON'||tg==='A'){if(e.code==='Space'||e.code==='Enter')return;}
   if(e.code==='Escape'&&ovMode==='board'){hideOverlay();return;}
   if(e.code==='KeyM'&&!e.repeat){toggleMute();return;}
+  if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat&&mode==='play'){pause(!paused);return;}
+  if(e.code==='Escape'&&!$('vTip').hidden){closeTip();return;}
   if(e.code==='KeyA'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleAI();return;} // unadvertised: a run with the autopilot on at any point does not count
 
   let k=KEYS[e.code];if(e.code==='Enter'&&mode!=='play')k='jump';
@@ -1601,7 +1623,8 @@ addEventListener('pointermove',e=>{
 const up=e=>{const st=ptr.get(e.pointerId);if(!st)return;ptr.delete(e.pointerId);if(!held(st.k))release(st.k);};
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('blur',()=>{ptr.clear();if(!auto)inp.jump=inp.duck=false;});
+addEventListener('blur',()=>{ptr.clear();if(!auto)inp.jump=inp.duck=false;pause(true);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true);});
 
 /* ---------- layout + loop ---------- */
 function resize(){
@@ -1617,7 +1640,7 @@ let last=0,acc=0,lastVW=0,lastVH=0;
 function frame(t){
   const dt=Math.min(0.05,(t-last)/1000||0);last=t;acc+=dt;
   if(innerWidth!==lastVW||innerHeight!==lastVH){lastVW=innerWidth;lastVH=innerHeight;resize();}
-  while(acc>=STEP){if(mode==='title')S.t+=STEP;else update(STEP);acc-=STEP;}
+  while(acc>=STEP){if(mode==='title')S.t+=STEP;else if(!paused)update(STEP);acc-=STEP;}
   if(mode==='dead'&&ovDue&&S.deadT>0.7){ovDue=false;showOverlay('dead');}
   render(t);requestAnimationFrame(frame);
 }
