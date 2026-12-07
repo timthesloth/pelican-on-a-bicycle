@@ -98,7 +98,7 @@
     <p id="vTip" class="msg" hidden>Your work email is used only to verify your lab. It is stored privately and never shown. Your tag and score are public.</p>
     <div id="vS0"></div>
     <div id="vS1"><input id="vEmail" type="email" placeholder="you@yourlab.com" aria-label="Work email" autocomplete="email" autocapitalize="off" spellcheck="false"><button id="vSend" class="lab">SEND CODE</button></div>
-    <div id="vS2"><input id="vCode" inputmode="numeric" maxlength="6" placeholder="CODE" aria-label="Code from the email" autocomplete="one-time-code"><button id="vOk" class="lab">VERIFY</button></div>
+    <div id="vS2"><input id="vCode" inputmode="numeric" maxlength="8" placeholder="CODE" aria-label="Code from the email" autocomplete="one-time-code"><button id="vOk" class="lab">VERIFY</button><button id="vBack" class="lab" title="Use a different address or send again" aria-label="Back: use a different address or send again">&#8617;</button></div>
     <div id="vS3"><span id="vChip"></span><button id="vOut" class="lab">SIGN OUT</button></div>
     <p id="vMsg" class="msg" aria-live="polite"></p>
   </div>
@@ -1379,11 +1379,11 @@ async function sendCode(){const em=$('vEmail').value.trim().toLowerCase(),msg=$(
   if(!sb){msg.textContent='Lab verification is not switched on yet.';return;}
   $('vSend').disabled=true;msg.textContent='Sending...';
   try{await authCall('otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,create_user:true});
-    vStep=2;renderVerify();msg.textContent='Check '+em+'. Type the 6-digit code here, or open the link in the email on this device.';}
+    vStep=2;renderVerify();msg.textContent='Check '+em+'. Open the link in the email (this page updates by itself), or type the code from it here.';}
   catch(e){msg.textContent=e&&e.code==='http_429'?'Too many emails sent just now. Try again in a minute.':'Could not send the email. Try again.';}
   $('vSend').disabled=false;}
 async function checkCode(){const em=$('vEmail').value.trim().toLowerCase(),code=$('vCode').value.replace(/\D/g,''),msg=$('vMsg');
-  if(code.length<6){msg.textContent='Type the 6-digit code from the email.';return;}
+  if(code.length<6){msg.textContent='Type the code from the email.';return;}
   $('vOk').disabled=true;msg.textContent='Checking...';
   try{takeSession(await authCall('verify',{type:'email',email:em,token:code}),em);vStep=1;$('vMsg').textContent='';afterVerify();}
   catch(e){msg.textContent='That code did not work. Check it, or send a new one.';}
@@ -1393,9 +1393,17 @@ function afterVerify(){renderVerify();
   if(canPost()&&cleanName(nmIn.value).length>=2){postScore();return;}
   if(sb&&uid&&myName&&bestRun&&bestRun.score>0)sbCall('submit_score',{p_id:uid,p_name:myName,p_score:bestRun.score,p_level:bestRun.level,p_secs:bestRun.secs}).then(loadBoardSB,()=>{});
   else if(sb)loadBoardSB();}
+/* The emailed link opens in a new tab. When that tab signs in, the tab the player started in picks the session up too */
+addEventListener('storage',e=>{if(e.key!=='pelicanAuth')return;let a=null;try{a=JSON.parse(e.newValue||'null');}catch(x){}
+  if(a&&a.at&&a.email){if(auth&&auth.at===a.at)return;auth=a;myLab=labForEmail(a.email);look=wearLab(look);if(myLab)labImg(myLab);vStep=1;$('vMsg').textContent='';afterVerify();}
+  else if(auth){auth=null;myLab='';vStep=1;renderVerify();if(sb)loadBoardSB();}});
 /* Arriving from the emailed link: the session is in the URL fragment */
 function linkSignIn(){let m;try{m=new URLSearchParams(location.hash.slice(1));}catch(e){return;}
-  const at=m.get('access_token'),rt=m.get('refresh_token');if(!at||!rt||!sb)return;
+  const at=m.get('access_token'),rt=m.get('refresh_token'),err=m.get('error_description')||m.get('error');
+  if(err&&sb){ // a link that expired, or that a mail scanner opened first: say so and offer a fresh one
+    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+    vStep=1;showOverlay('board');$('vMsg').textContent=/expired|invalid|used/i.test(err)?'That sign-in link has expired or was already used. Send a new one.':'That sign-in link did not work. Send a new one.';return;}
+  if(!at||!rt||!sb)return;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   authCall('user',null,at).then(u=>{if(u&&u.email){takeSession({access_token:at,refresh_token:rt,expires_in:m.get('expires_in'),user:u});afterVerify();showOverlay('board');}},()=>{});}
 function loadBoardSB(){
@@ -1573,6 +1581,7 @@ $('vInfo').addEventListener('click',e=>{e.stopPropagation();const t=$('vTip'),on
 const closeTip=()=>{$('vTip').hidden=true;$('vInfo').setAttribute('aria-expanded','false');};
 document.addEventListener('click',()=>{if(!$('vTip').hidden)closeTip();}); // a click anywhere else puts the privacy note away
 $('vSend').addEventListener('click',sendCode);$('vOk').addEventListener('click',checkCode);
+$('vBack').addEventListener('click',()=>{vStep=1;$('vMsg').textContent='';$('vCode').value='';renderVerify();});
 $('vOut').addEventListener('click',()=>{vStep=1;$('vMsg').textContent='';setAuth(null);if(sb)loadBoardSB();});
 $('vEmail').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendCode();}});
 $('vCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();checkCode();}});

@@ -81,6 +81,8 @@ language sql stable security definer set search_path = public as $$
     select distinct on (s.name, s.lab) s.name, s.lab, s.score, s.level, s.updated_at,
       bool_or(s.id = coalesce(auth.uid()::text, p_id)) over (partition by s.name, s.lab) as me
     from public.scores s
+    -- an unverified row that shares its tag with a verified player's better row is left out: that tag belongs to the verified player
+    where s.lab <> '' or not exists (select 1 from public.scores v where v.name = s.name and v.lab <> '' and v.score >= s.score)
     order by s.name, s.lab, s.score desc, s.updated_at asc) t
   order by t.score desc, t.updated_at asc
   limit 25;
@@ -103,7 +105,8 @@ create or replace function public.submit_score(p_id text, p_name text, p_score i
 returns void language plpgsql security definer set search_path = public as $$
 declare
   v_id text := coalesce(auth.uid()::text, p_id);
-  v_lab text := case when auth.uid() is null then '' else public.lab_for(auth.jwt() ->> 'email') end;
+  -- the lab comes from the address Supabase itself has on file and has confirmed, never from anything the page sends
+  v_lab text := coalesce((select public.lab_for(u.email) from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null), '');
   v_old public.scores%rowtype;
 begin
   -- Someone who posted before verifying has a row under their browser id. Once they are signed in, that row is folded
@@ -115,6 +118,8 @@ begin
       p_score := v_old.score; p_level := v_old.level; p_secs := v_old.secs;
     end if;
   end if;
+  -- nobody who is not signed in may write to an account's row
+  if auth.uid() is null and exists (select 1 from auth.users u where u.id::text = p_id) then raise exception 'bad id'; end if;
   if v_id !~ '^[A-Za-z0-9-]{16,64}$' then raise exception 'bad id'; end if;
   if p_name !~ '^[A-Z0-9 _.-]{2,11}$' then raise exception 'bad name'; end if;
   if p_score < 1 or p_score > 5000000 or p_level < 1 or p_level > 999 then raise exception 'bad score'; end if;
