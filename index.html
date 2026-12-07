@@ -152,9 +152,9 @@ const SCENE=(()=>{const r=srand(4242),pk=(cnt,hmin,hmax,wmin,wmax)=>{const a=[];
   const hgt=(pks,base,x)=>{let h=base,dark=false;for(const k of pks){let dx=x-k[0];if(dx>256)dx-=512;if(dx<-256)dx+=512;const hh=k[1]*(1-Math.abs(dx)/k[2]);if(hh>h){h=hh;dark=dx>0;}}return [h,dark];};
   const dune=x=>9+5*Math.sin(x*PI/128+1)+3*Math.sin(x*PI*5/256);
   /* Sydney, in low-res pixels above the horizon: office towers [x,w,h], Sydney Tower, the bridge's arch, the Opera House sails [base0,base1,peak,h] */
-  const syd={bld:[[150,10,10],[161,8,16],[170,12,22],[183,7,14],[191,11,27],[203,6,18],[222,10,24],[233,8,31],[242,12,20],[255,9,26],[265,7,13],[273,11,18],[285,8,9]],
-    tw:{x:214,h:46},br:{x:372,half:46,deck:8,arch:f=>4+24*f,low:f=>4+17*f},
-    op:{x:446,base:3,sails:[[0,16,15,18],[10,25,25,15],[20,33,33,11],[48,36,37,10],[54,43,44,7]]}};
+  const syd={bld:[[10,10,10],[21,8,16],[30,12,22],[43,7,14],[51,11,27],[63,6,18],[82,10,24],[93,8,31],[102,12,20],[115,9,26],[125,7,13],[133,11,18],[145,8,9]],
+    tw:{x:74,h:46},br:{x:232,half:46,deck:8,arch:f=>4+24*f,low:f=>4+17*f},
+    op:{x:306,base:3,sails:[[0,16,15,18],[10,25,25,15],[20,33,33,11],[48,36,37,10],[54,43,44,7]]}};
   const skyh=x=>{let h=0;x=((x%512)+512)%512;for(const b of syd.bld)if(x>=b[0]&&x<b[0]+b[1])h=Math.max(h,b[2]);
     const dt=Math.abs(x-syd.tw.x);if(dt<1.5)h=Math.max(h,syd.tw.h);else if(dt<5)h=Math.max(h,syd.tw.h-7);
     const db=Math.abs(x-syd.br.x);if(db<=syd.br.half)h=Math.max(h,syd.br.arch(1-(db/syd.br.half)**2));else if(db<64)h=Math.max(h,syd.br.deck);
@@ -1195,10 +1195,18 @@ function buildLogo(){try{
   const sil=(src,col)=>{const l=lay();l.x.drawImage(src,0,0);l.x.globalCompositeOperation='source-in';l.x.fillStyle=col;l.x.fillRect(0,0,Wd,Hd);return l.c;};
   const out=(dst,src,rad)=>{const m=sil(src,INK);for(let dx=-rad;dx<=rad;dx++)for(let dy=-rad;dy<=rad;dy++)if(dx*dx+dy*dy<=rad*rad+1)dst.drawImage(m,dx,dy);dst.drawImage(src,0,0);};
   const base=lay(),k=base.x,arch=x=>74+32*Math.pow((x-205)/190,2);
-  // the beach behind the badge: sun, clouds, sea, two palms
+  // Sydney behind the badge: the sun through the Harbour Bridge, the skyline and its tower, the Opera House, the harbour, two palms
   {const a=lay(),sea=x=>60+34*Math.pow((x-205)/165,2)-Math.abs(Math.sin((x-205)*PI/30))*5;
     a.el(205,60,33,33,'#f2c12e');a.el(205,60,27,27,'#fbe08a');a.el(205,60,20,20,CR);
-    for(const [x,y] of [[86,24],[268,34]]){a.r(x,y,44,9,CR);a.r(x+8,y-6,22,7,CR);a.r(x+22,y-3,16,4,CR);a.r(x+4,y+7,36,3,'#e9cf8a');}
+    for(const [x,y] of [[56,10],[296,16]]){a.r(x,y,44,9,CR);a.r(x+8,y-6,22,7,CR);a.r(x+22,y-3,16,4,CR);a.r(x+4,y+7,36,3,'#e9cf8a');}
+    {const ST='#66738a',B1='#6f86a8',B2='#4f6788',ay=x=>20+38*Math.pow((x-205)/80,2),ly=x=>31+27*Math.pow((x-205)/80,2);
+      for(const [bx,w,ty] of [[70,9,60],[80,8,50],[89,10,56],[100,9,46],[110,7,58]]){a.r(bx,ty,w,40,B1);a.r(bx+w-3,ty,3,40,B2);for(let yy=ty+3;yy<80;yy+=5)a.r(bx+2,yy,2,2,CR);}
+      a.r(95,40,2,20,B2);a.r(91,33,10,7,B1);a.r(92,31,8,2,B1);a.r(93,40,6,2,B2);a.r(95,26,2,6,B2); // Sydney Tower
+      for(let x=125;x<=285;x++){a.r(x,ay(x)-1,1,3,ST);a.r(x,ly(x),1,2,ST);if((x-125)%10===5){const l=ly(x);a.r(x,ay(x),1,l-ay(x),ST);if(l<52)a.r(x,l,1,52-l,ST);}}
+      a.r(110,52,190,3,ST);a.r(116,40,10,50,ST);a.r(284,40,10,50,ST);a.r(114,38,14,3,ST);a.r(282,38,14,3,ST);
+      a.r(294,72,46,16,'#39424f'); // the Opera House on its podium
+      for(const [x0,x1,px,h] of [[0,14,13,22],[9,22,22,18],[18,29,29,13],[42,32,33,11]])for(let q=0;q<h;q++){const u=(q+0.5)/h,e0=297+x0+(px-x0)*u*u,e1=297+x1+(px-x1)*u,l=Math.min(e0,e1),w=Math.abs(e1-e0)+1;
+        a.r(l,71-q,w,1,CR);a.r(e0<e1?l+w-2:l,71-q,2,1,'#e9cf8a');}}
     for(let x=50;x<=352;x++){const y=Math.round(sea(x));a.r(x,y,1,arch(x)-y+6,'#3f78b8');a.r(x,y,1,2,CR);a.r(x,y+2,1,2,'#a8cce8');}
     for(let i=0;i<26;i++){const x=58+((i*53)%290),y=Math.round(sea(x))+8+((i*7)%12);if(y<arch(x))a.r(x,y,8+(i%3)*4,2,i%2?'#a8cce8':'#2b5aa0');}
     for(const [bx,by,tx,ty] of [[50,112,40,44],[352,116,364,52]]){const n=by-ty;
