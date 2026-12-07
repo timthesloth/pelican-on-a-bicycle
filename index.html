@@ -141,16 +141,26 @@ const QUIPS=['MODEL DEPRECATED','CONTEXT WINDOW EXCEEDED','SEGFAULT IN PELICAN.S
  'OVERFIT TO THE ROAD','LOSS WENT TO NaN','MISALIGNED WITH THE ROAD','AS AN AI, I CANNOT PEDAL','SKILL ISSUE (HUMAN)',
  'THE TIMELINE WENT ON WITHOUT YOU','YOU GOT THE SLOWDOWN ENDING','OVERTAKEN BY AGENT-N'];
 
-/* One scene, nine renderings. The scene (sun, sea with islands and a pier, a beach, palms, clouds, and the boardwalk the
+/* One scene, nine renderings. The scene (Sydney: the sun over the harbour, the city skyline and its tower, the Harbour Bridge and the Opera House on
+   the horizon, a beach, palms, clouds, and the boardwalk the
    pelican rides on) is fixed; each level redraws it with the technology of its era. Styles 1-4 draw into the low-res pixel
    buffer (q = block size); the rest draw at full resolution. Sizes here are in low-res pixels; the scene repeats every 512. */
 const SCENE=(()=>{const r=srand(4242),pk=(cnt,hmin,hmax,wmin,wmax)=>{const a=[];for(let i=0;i<cnt;i++)a.push([(i+r()*0.7)*512/cnt,hmin+r()*(hmax-hmin),wmin+r()*(wmax-wmin)]);return a;};
-  const far=pk(3,9,20,45,85),trees=[],clouds=[];
+  const far=pk(3,3,6,60,110),trees=[],clouds=[]; // low headlands under the city
   for(let i=0;i<7;i++)trees.push({x:Math.round((i+0.15+r()*0.7)*512/7),th:Math.round(42+r()*34),lean:Math.round(-8+r()*18)});
   for(let i=0;i<4;i++)clouds.push({x:40+i*128+r()*40,y:24+r()*44});
   const hgt=(pks,base,x)=>{let h=base,dark=false;for(const k of pks){let dx=x-k[0];if(dx>256)dx-=512;if(dx<-256)dx+=512;const hh=k[1]*(1-Math.abs(dx)/k[2]);if(hh>h){h=hh;dark=dx>0;}}return [h,dark];};
   const dune=x=>9+5*Math.sin(x*PI/128+1)+3*Math.sin(x*PI*5/256);
-  return {far,trees,clouds,hgt,dune,hz:40,pier:372,umb:[64,236,440],fr:[[-1,1.6,16],[1,1.6,16],[-1,0.7,18],[1,0.7,18],[-1,0,11],[1,0,11]],sun:[250,SKH-34-96]};})();
+  /* Sydney, in low-res pixels above the horizon: office towers [x,w,h], Sydney Tower, the bridge's arch, the Opera House sails [base0,base1,peak,h] */
+  const syd={bld:[[150,10,10],[161,8,16],[170,12,22],[183,7,14],[191,11,27],[203,6,18],[222,10,24],[233,8,31],[242,12,20],[255,9,26],[265,7,13],[273,11,18],[285,8,9]],
+    tw:{x:214,h:46},br:{x:372,half:46,deck:8,arch:f=>4+24*f,low:f=>4+17*f},
+    op:{x:446,base:3,sails:[[0,16,15,18],[10,25,25,15],[20,33,33,11],[48,36,37,10],[54,43,44,7]]}};
+  const skyh=x=>{let h=0;x=((x%512)+512)%512;for(const b of syd.bld)if(x>=b[0]&&x<b[0]+b[1])h=Math.max(h,b[2]);
+    const dt=Math.abs(x-syd.tw.x);if(dt<1.5)h=Math.max(h,syd.tw.h);else if(dt<5)h=Math.max(h,syd.tw.h-7);
+    const db=Math.abs(x-syd.br.x);if(db<=syd.br.half)h=Math.max(h,syd.br.arch(1-(db/syd.br.half)**2));else if(db<64)h=Math.max(h,syd.br.deck);
+    for(const a of syd.op.sails){const u=x-syd.op.x,lo=Math.min(a[0],a[1]),hi=Math.max(a[0],a[1]);if(u>=lo&&u<=hi)h=Math.max(h,syd.op.base+a[3]*(1-Math.abs(u-a[2])/(hi-lo)));}
+    return h;};
+  return {far,trees,clouds,hgt,dune,syd,skyh,hz:40,pier:372,umb:[64,236,440],fr:[[-1,1.6,16],[1,1.6,16],[-1,0.7,18],[1,0.7,18],[-1,0,11],[1,0,11]],sun:[250,SKH-34-96]};})();
 const mono=(()=>{const D='#0f380f',M='#306230',L='#8bac0f',X='#9bbc0f';
   return {sky:[X],moon:L,far:M,mid:L,sea:L,sea2:X,tree:M,trunk:M,cloud:L,g1:D,g2:M,g3:D,ink:D,hl:X,w:D,w2:M,beak:M,pouch:M,bike:D,tire:D,metal:D,
     paper:D,o2:D,o3:D,red:D,grn:D,led:X,blu:M,pur:M,gold:D,pasta:D,eye:X,hud:D,sh:'rgba(155,188,15,.7)'};})();
@@ -508,10 +518,20 @@ function build(si){
   const u=q>1?q:1,hy=166-SCENE.hz,dk=p.o3||p.ink;
   o.far=mk(512,200);g=o.far.getContext('2d');
   for(let x=0;x<512;x+=q){const hd=SCENE.hgt(SCENE.far,0,x),h=Math.round(hd[0]);if(h>0)R(x,hy-h,q,h,s.poly&&hd[1]?p.far2:p.far);}
-  {const fx=SCENE.pier; // a pier on the horizon, with a ferris wheel
-    R(fx-46,hy-6,92,u,dk);for(let x=fx-44;x<=fx+44;x+=11)R(x,hy-6,u,6,dk);
-    if(q<4){ring(fx,hy-20,12,u,dk);if(q===1)for(let i=0;i<4;i++){const a=i*PI/4;ln(fx-Math.cos(a)*11,hy-20-Math.sin(a)*11,fx+Math.cos(a)*11,hy-20+Math.sin(a)*11,dk);}
-      ln(fx-7,hy-6,fx,hy-20,dk);ln(fx+7,hy-6,fx,hy-20,dk);}}
+  {const Y=SCENE.syd,sn=v=>Math.round(v/q)*q,sail=q>=4?p.far:p.hl; // Sydney on the horizon: the city and its tower, the Harbour Bridge, the Opera House
+    for(const b of Y.bld){const x=sn(b[0]),w=Math.max(q,sn(b[1])),h=Math.max(q,sn(b[2]));R(x,hy-h,w,h,p.far);if(s.poly)R(x+Math.floor(w/2),hy-h,w-Math.floor(w/2),h,p.far2);
+      if(q===1){g.globalAlpha=0.28;for(let yy=2;yy<h-1;yy+=3)for(let xx=1;xx<w-1;xx+=2)if(hash(x*3.1+xx+yy*7.7)<0.45)R(x+xx,hy-h+yy,1,1,dk);g.globalAlpha=1;}}
+    {const t=Y.tw,tx=sn(t.x),h=sn(t.h);R(tx-(q>1?0:1),hy-h+sn(13),q>1?q:2,h-sn(13),p.far);
+      if(q>1){R(tx-q,hy-h+sn(7),3*q,q>2?q:2*q,p.far);R(tx,hy-h,q,sn(7),p.far);}
+      else{[5,9,9,9,7,5].forEach((w,i)=>R(tx-Math.floor(w/2),hy-h+7+i,w,1,p.far));R(tx,hy-h,1,7,p.far);}}
+    {const B=Y.br,x0=sn(B.x-B.half),x1=sn(B.x+B.half),pw=Math.max(q,sn(6));
+      R(sn(B.x-64),hy-B.deck,128,u,dk);R(x0-pw,hy-16,pw,16,dk);R(x1,hy-16,pw,16,dk);
+      for(let x=x0,i=0;x<x1;x+=q,i++){const f=1-Math.pow((x+q/2-B.x)/B.half,2),h=Math.max(q,sn(B.arch(f)));R(x,hy-h,q,q>1?q:2,dk);
+        if(q===1){R(x,hy-Math.round(B.low(f)),1,1,dk);if(i%6===3&&h>B.deck)R(x,hy-h,1,h-B.deck,dk);}
+        else if(q===2&&i%6===3&&h>B.deck)R(x,hy-h,q,h-B.deck,dk);}}
+    {const O=Y.op;R(sn(O.x-3),hy-O.base,sn(62),O.base,dk);
+      for(const a of O.sails)for(let k=0;k<a[3];k+=q){const t=(k+q/2)/a[3],e0=O.x+a[0]+(a[2]-a[0])*t*t,e1=O.x+a[1]+(a[2]-a[1])*t,l=Math.min(e0,e1),r=Math.max(e0,e1);
+        R(sn(l),hy-O.base-k-q,Math.max(q,sn(r-l)),q,sail);if(q===1&&!s.poly)R(Math.round(e0),hy-O.base-k-1,1,1,dk);}}}
   R(0,hy,512,SCENE.hz+34,p.sea);
   if(s.poly){g.globalAlpha=0.5;R(0,hy,512,5,p.sea2);g.globalAlpha=0.25;R(0,hy+5,512,7,p.sea2);g.globalAlpha=1;}
   else if(q===1){g.globalAlpha=0.4;R(0,hy,512,2,p.sea2);g.globalAlpha=1;}
@@ -732,7 +752,7 @@ function buildHi(si){
       for(let c=0;c<128;c++){const h=i=>Math.round(hf(((c+i)*8+4)/2)*2/16),h0=h(0);
         x.fillStyle=col;x.fillText(h0>h(-1)?'/':h(1)<h0?'\\':'_',c*8+4,HT-h0*16+12);
         if(dots)for(let yy=HT-h0*16+28;yy<HT;yy+=16)if(hash(c*7.3+yy)<0.1)x.fillText('.',c*8+4,yy);}};
-    let l=L();{const x=l[1];x.save();x.translate(0,-112);row(x,xx=>SCENE.hgt(SCENE.far,0,xx)[0],'#0d5425',false);x.restore(); // islands on the horizon, then the sea
+    let l=L();{const x=l[1];x.save();x.translate(0,-112);row(x,xx=>SCENE.skyh(xx),'#0d5425',false);x.restore(); // the Sydney skyline on the horizon, then the harbour
       x.fillStyle='#0f6a2c';for(let yy=126;yy<HT;yy+=16)for(let c=0;c<128;c++)if(hash(c*5.7+yy)<0.3)x.fillText('~',c*8+4,yy);}
     o.far=l[0];
     l=L();row(l[1],xx=>SCENE.dune(xx)+12,p.dim,true);o.mid=l[0];
@@ -754,17 +774,29 @@ function buildHi(si){
   const hor=p.sky[p.sky.length-1];
   const HZN=SCENE.hz*2,hy=HT-HZN;
   {const l=L(),x=l[1],col=p.far,r=srand(si*13+5); // far: islands and a pier on the horizon, then the sea
-    x.save();x.translate(0,-HZN);ridge(x,SCENE.far,0);x.restore();
-    if(vm===0){x.fillStyle=vg(x,mixc(col,hor,0.3),mixc(col,hor,0.6),hy-44,hy);x.fill();}
-    else if(vm===1){x.fillStyle=vg(x,lite(col),col,hy-50,hy);x.fill();x.strokeStyle=p.hl;x.globalAlpha=0.5;x.lineWidth=2;x.stroke();x.globalAlpha=1;}
-    else if(vm===2){x.fillStyle=col;x.fill();x.strokeStyle=p.ink;x.lineWidth=3;x.stroke();}
-    else{x.fillStyle='rgba(0,0,0,.9)';x.fill();x.strokeStyle=col;x.lineWidth=1.5;x.stroke();}
-    {const fx=SCENE.pier*2,pc=vm===3?p.mid:vm===2?p.ink:vm===1?p.pur:mixc(p.o3,hor,0.35),wy=hy-40;
-      x.strokeStyle=pc;x.lineWidth=vm===3?1.2:vm===2?3:2.5;x.beginPath();x.moveTo(fx-92,hy-12);x.lineTo(fx+92,hy-12);
-      for(let i=-88;i<=88;i+=22){x.moveTo(fx+i,hy-12);x.lineTo(fx+i,hy+2);}
-      x.moveTo(fx-14,hy-12);x.lineTo(fx,wy);x.lineTo(fx+14,hy-12);x.stroke();
-      x.lineWidth=vm===3?1:1.5;x.beginPath();x.arc(fx,wy,24,0,PI*2);for(let i=0;i<6;i++){const a=i*PI/6;x.moveTo(fx-Math.cos(a)*24,wy-Math.sin(a)*24);x.lineTo(fx+Math.cos(a)*24,wy+Math.sin(a)*24);}x.stroke();
-      if(vm<3)for(let i=0;i<12;i++){const a=i*PI/6;x.fillStyle=vm===0?pc:[p.red,p.gold,p.blu][i%3];x.fillRect(fx+Math.cos(a)*24-2,wy+Math.sin(a)*24-1,4,4);}}
+    const land=(c,top)=>{ // fills the current path the way this style draws far-off land
+      if(vm===0){x.fillStyle=vg(x,mixc(c,hor,0.3),mixc(c,hor,0.6),hy-(top||44),hy);x.fill();}
+      else if(vm===1){x.fillStyle=vg(x,lite(c),c,hy-(top||50),hy);x.fill();x.strokeStyle=p.hl;x.globalAlpha=0.5;x.lineWidth=2;x.stroke();x.globalAlpha=1;}
+      else if(vm===2){x.fillStyle=c;x.fill();x.strokeStyle=p.ink;x.lineWidth=3;x.stroke();}
+      else{x.fillStyle='rgba(0,0,0,.9)';x.fill();x.strokeStyle=c;x.lineWidth=1.5;x.stroke();}};
+    x.save();x.translate(0,-HZN);ridge(x,SCENE.far,0);x.restore();land(col);
+    {const Y=SCENE.syd,pc=vm===3?p.mid:vm===2?p.ink:vm===1?p.pur:mixc(p.o3,hor,0.35); // Sydney: the city and its tower, the Harbour Bridge, the Opera House
+      for(const b of Y.bld){x.beginPath();x.rect(b[0]*2,hy-b[2]*2,b[1]*2,b[2]*2+2);land(col,b[2]*2);
+        if(vm<2){x.fillStyle=vm===1?p.gold:p.hl;for(let yy=5;yy<b[2]*2-4;yy+=6)for(let xx=3;xx<b[1]*2-4;xx+=5)if(r()<0.35){x.globalAlpha=vm===1?0.7:0.35;x.fillRect(b[0]*2+xx,hy-b[2]*2+yy,2.5,3);}x.globalAlpha=1;}}
+      {const t=Y.tw,tx=t.x*2,ty=hy-t.h*2;x.beginPath();x.moveTo(tx-2,hy+2);x.lineTo(tx-2,ty+26);x.lineTo(tx-9,ty+22);x.lineTo(tx-9,ty+16);x.lineTo(tx-5,ty+12);x.lineTo(tx-1,ty+12);x.lineTo(tx,ty);
+        x.lineTo(tx+1,ty+12);x.lineTo(tx+5,ty+12);x.lineTo(tx+9,ty+16);x.lineTo(tx+9,ty+22);x.lineTo(tx+2,ty+26);x.lineTo(tx+2,hy+2);x.closePath();land(col,t.h*2);}
+      {const B=Y.br,bx=B.x*2,hw=B.half*2,dy=hy-B.deck*2;x.strokeStyle=pc;x.fillStyle=pc;
+        if(vm===3){x.lineWidth=1.2;x.strokeRect(bx-hw-12,hy-34,12,34);x.strokeRect(bx+hw,hy-34,12,34);}else{x.fillRect(bx-hw-12,hy-34,12,36);x.fillRect(bx+hw,hy-34,12,36);}
+        x.lineWidth=vm===3?1.2:vm===2?3:2.5;x.beginPath();x.moveTo(bx-128,dy);x.lineTo(bx+128,dy);
+        for(let i=-hw;i<=hw;i+=4){const yy=hy-B.arch(1-(i/hw)*(i/hw))*2;if(i===-hw)x.moveTo(bx+i,yy);else x.lineTo(bx+i,yy);}x.stroke();
+        x.lineWidth=vm===3?1:1.5;x.beginPath();for(let i=-hw;i<=hw;i+=4){const yy=hy-B.low(1-(i/hw)*(i/hw))*2;if(i===-hw)x.moveTo(bx+i,yy);else x.lineTo(bx+i,yy);}
+        for(let i=-hw+10;i<hw;i+=12){const f=1-(i/hw)*(i/hw),a=hy-B.arch(f)*2,l=hy-B.low(f)*2;x.moveTo(bx+i,a);x.lineTo(bx+i,Math.max(l,dy));x.moveTo(bx+i,a);x.lineTo(bx+i+6,l);x.lineTo(bx+i+12,hy-B.arch(1-((i+12)/hw)*((i+12)/hw))*2);}
+        for(let i=-120;i<=120;i+=24)if(Math.abs(i)>hw+12){x.moveTo(bx+i,dy);x.lineTo(bx+i,hy+2);}x.stroke();}
+      {const O=Y.op,ox=O.x*2,by=hy-O.base*2,sc=vm===0?mixc(p.w,hor,0.2):vm===1?p.hl:vm===2?p.w:'rgba(0,0,0,.9)';
+        x.fillStyle=pc;if(vm===3){x.lineWidth=1.2;x.strokeStyle=pc;x.strokeRect(ox-6,by,124,O.base*2+2);}else x.fillRect(ox-6,by,124,O.base*2+2);
+        for(const a of O.sails){const x0=ox+a[0]*2,x1=ox+a[1]*2,px=ox+a[2]*2,py=by-a[3]*2; // each shell: a long curved back and a short steep front
+          x.beginPath();x.moveTo(x0,by);x.quadraticCurveTo(x0+(px-x0)*0.25,py+2,px,py);x.quadraticCurveTo((px+x1)/2+(x1>px?2:-2),(py+by)/2,x1,by);x.closePath();
+          x.fillStyle=sc;x.fill();x.strokeStyle=vm===3?p.far:vm===2?p.ink:mixc(p.o2,hor,0.3);x.lineWidth=vm===2?3:vm===3?1.5:1;x.stroke();}}}
     if(vm===0)x.fillStyle=vg(x,mixc(p.sea,hor,0.5),p.sea,hy,HT-20);else if(vm===1)x.fillStyle=vg(x,p.sea2,p.sea,hy-10,HT-30);else x.fillStyle=vm===2?p.sea:'#000';
     x.fillRect(0,hy,1024,HZN+8);
     if(vm>=2){x.strokeStyle=vm===2?p.ink:p.sea;x.lineWidth=vm===2?3:1.5;x.beginPath();x.moveTo(0,hy);x.lineTo(1024,hy);x.stroke();}
@@ -1668,7 +1700,7 @@ window.__logo=()=>logo.toDataURL();
 window.__zoo=(n)=>{__lvl(n);const mo=(k,x,v)=>{const o=makeObs(k,x);if(v!==undefined)o.v=v;return o;},c=mo('captcha',30);c.passed=true;
   S.obs=[c,mo('captcha',180),mo('pol',235,0),mo('pol',290,1),mo('clips',350),mo('eu',445),mo('rack',530),mo('parrotH',160)];S.obs[7].vx=0;S.nextObs=S.dist+1e6;
   S.picks=[mkPick('berry',200,90),mkPick('berry',225,120),mkPick('nvidia',345,110),mkPick('scale',400,150),mkPick('spag',460,26)];S.p.pedal=2;render(performance.now());};
-window.__share=(o)=>{const k=run;if(o)run=Object.assign({},run,o);const t=shareText();run=k;return t;};window.__tune=TUNE;window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
+window.__share=(o)=>{const k=run;if(o)run=Object.assign({},run,o);const t=shareText();run=k;return t;};window.__dist=d=>{S.dist=d;};window.__tune=TUNE;window.__initCaps=initCaps;window.__cfg=CFG;window.__p=()=>({y:Math.round(S.p.y),g:S.p.ground,duck:inp.duck,jump:inp.jump,trick:S.p.trick>0});window.__card=()=>URL.createObjectURL(new Blob([makeCard()],{type:'image/png'}));
 reset();resize();initCaps();
 buildLogo();
 if(document.fonts&&document.fonts.load){document.fonts.load('10px Silkscreen').catch(()=>{});document.fonts.load('700 10px Silkscreen').then(buildLogo,()=>{});}
