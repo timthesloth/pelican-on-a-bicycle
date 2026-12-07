@@ -1215,13 +1215,11 @@ function buildLogo(){try{
         a.r(tx+dir*i,y-2,2,i<len*0.55?5:i<len*0.85?4:2,GR);a.r(tx+dir*i,y-2,2,i<len*0.7?2:1,GL);}
       a.r(tx-4,ty+1,4,4,'#74502f');a.r(tx+1,ty+3,4,4,'#74502f');}
     out(k,a.c,3);}
-  // the badge body, with a cream line along its arched top
-  for(let x=9;x<=367;x++){const t=arch(x)-2;base.r(x,t,1,(x<302?216:x<350?152:152-(x-350)*1.6)-t,INK);}
-  for(let x=14;x<=362;x++)base.r(x,arch(x)+2,1,2,CR);
+  // no backing plate: every part carries its own ink outline and the game shows through between them
+  const tl=lay(),tk=tl.x;
   // plate and wings
   {const w=lay();for(let i=0;i<4;i++){w.r(21+i*5,223+i*7,37-i*5,4,i%2?GL:GR);w.r(323,223+i*7,37-i*5,4,i%2?GL:GR);}out(k,w.c,3);
-    base.r(60,214,260,38,INK);base.r(58,216,264,34,INK);
-    base.r(66,217,248,2,CR);base.r(66,247,248,2,CR);base.r(63,220,2,26,CR);base.r(315,220,2,26,CR);base.r(64,218,2,2,CR);base.r(314,218,2,2,CR);base.r(64,246,2,2,CR);base.r(314,246,2,2,CR);}
+    tl.r(66,217,248,2,CR);tl.r(66,247,248,2,CR);tl.r(63,220,2,26,CR);tl.r(315,220,2,26,CR);tl.r(64,218,2,2,CR);tl.r(314,218,2,2,CR);tl.r(64,246,2,2,CR);tl.r(314,246,2,2,CR);}
   // slab-serif words: each is a 1-pixel-per-cell mask stretched between a top and a bottom curve
   const word=(str,x0,x1,top,bot)=>{let wc=-1;for(const ch of str)wc+=LOGO_GL[ch][0].length+1;
     const m=mk(wc,12),mx=m.getContext('2d');mx.fillStyle='#fff';let cx=0;
@@ -1233,10 +1231,10 @@ function buildLogo(){try{
   word('PELICAN',22,352,u=>82+18*Math.pow(u*2-1,2),u=>131+26*Math.pow(u*2-1,2));
   word('BICYCLE',14,290,u=>163+3*u,u=>210-2*u);
   // ON A between two pairs of green bars
-  base.r(58,144,68,5,GR);base.r(58,144,68,1,GL);base.r(104,136,22,2,GR);base.r(230,144,74,5,GR);base.r(230,144,74,1,GL);base.r(230,136,22,2,GR);
-  const text=(str,cx,y,px,wd,sp)=>{k.font='700 '+px+'px '+FONT;k.textAlign='left';k.textBaseline='alphabetic';let tw=-sp;for(const ch of str)tw+=k.measureText(ch).width+sp;
-    const f=Math.min(1.25,wd/tw);k.save();k.translate(cx-wd*Math.min(1,tw*f/wd)/2,y);k.scale(f,1);let x=0;k.fillStyle=CR;for(const ch of str){k.fillText(ch,x,0);k.fillText(ch,x+0.7,0);x+=k.measureText(ch).width+sp;}k.restore();};
-  text('ON A',178,155,30,94,3);text('BENCHMAXXED',190,243,28,234,2);
+  tl.r(58,144,68,5,GR);tl.r(58,144,68,1,GL);tl.r(104,136,22,2,GR);tl.r(230,144,74,5,GR);tl.r(230,144,74,1,GL);tl.r(230,136,22,2,GR);
+  const text=(str,cx,y,px,wd,sp)=>{tk.font='700 '+px+'px '+FONT;tk.textAlign='left';tk.textBaseline='alphabetic';let tw=-sp;for(const ch of str)tw+=tk.measureText(ch).width+sp;
+    const f=Math.min(1.25,wd/tw);tk.save();tk.translate(cx-wd*Math.min(1,tw*f/wd)/2,y);tk.scale(f,1);let x=0;tk.fillStyle=CR;for(const ch of str){tk.fillText(ch,x,0);tk.fillText(ch,x+0.7,0);x+=tk.measureText(ch).width+sp;}tk.restore();};
+  text('ON A',178,155,30,94,3);text('BENCHMAXXED',190,243,28,234,2);out(k,tl.c,3);
   // the pelican on its bike
   {const p=lay();
     p.ri(314,198,15,3,RED);p.ri(372,198,15,3,RED);
